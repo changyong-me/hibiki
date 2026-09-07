@@ -10,11 +10,11 @@ struct ToolTabs: View {
       Tab("튜너", systemImage: "tuningfork", value: Tool.pitchMonitor) {
         PitchMonitorView(pitch: controller.pitch)
       }
-      Tab("메트로놈", systemImage: "metronome", value: Tool.metronome) {
-        MetronomeView(controller: controller)
-      }
       Tab("건반", systemImage: "pianokeys", value: Tool.keyboard) {
         KeyboardView(controller: controller)
+      }
+      Tab("메트로놈", systemImage: "metronome", value: Tool.metronome) {
+        MetronomeView(controller: controller)
       }
     }
     .task {

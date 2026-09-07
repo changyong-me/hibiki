@@ -161,7 +161,7 @@ private final class PianoTouchView: UIView {
       if !key.isBlack {
         let label = key.label
         let attributes: [NSAttributedString.Key: Any] = [
-          .font: UIFont.preferredFont(forTextStyle: .caption2, compatibleWith: traitCollection),
+          .font: UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection),
           .foregroundColor: UIColor.darkGray,
         ]
         let size = (label as NSString).size(withAttributes: attributes)
