@@ -113,10 +113,12 @@ private struct SystemAudioSessionHardware: AudioSessionHardware {
       let options: AVAudioSession.CategoryOptions = [
         .defaultToSpeaker, .allowBluetoothA2DP, .allowAirPlay,
       ]
-      if session.category != .playAndRecord || session.mode != .measurement
+      // Measurement mode reduces playback level; reserve it for the tuner.
+      let mode: AVAudioSession.Mode = tool == .pitchMonitor ? .measurement : .default
+      if session.category != .playAndRecord || session.mode != mode
         || !session.categoryOptions.contains(options)
       {
-        try session.setCategory(.playAndRecord, mode: .measurement, options: options)
+        try session.setCategory(.playAndRecord, mode: mode, options: options)
       }
       if abs(session.preferredIOBufferDuration - 0.005) > 0.000001 {
         try session.setPreferredIOBufferDuration(0.005)
