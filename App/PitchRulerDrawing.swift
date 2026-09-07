@@ -28,7 +28,7 @@ struct PitchRulerDrawing: UIViewRepresentable {
 
 @MainActor
 class PitchRulerCanvas: UIView {
-  var noteSpacing: CGFloat = 64 {
+  var noteSpacing: CGFloat = 80 {
     didSet { if noteSpacing != oldValue { setNeedsDisplay() } }
   }
   var font: UIFont { .preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection) }

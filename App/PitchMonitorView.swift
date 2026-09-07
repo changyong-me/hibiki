@@ -50,7 +50,7 @@ private struct PitchRuler: View {
   let position: Double
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
-  @ScaledMetric(relativeTo: .footnote) private var noteSpacing: CGFloat = 64
+  @ScaledMetric(relativeTo: .footnote) private var noteSpacing: CGFloat = 80
   @State private var width: CGFloat = 0
 
   var body: some View {
