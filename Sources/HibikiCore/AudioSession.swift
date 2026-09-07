@@ -113,8 +113,8 @@ private struct SystemAudioSessionHardware: AudioSessionHardware {
       let options: AVAudioSession.CategoryOptions = [
         .defaultToSpeaker, .allowBluetoothA2DP, .allowAirPlay,
       ]
-      // Measurement mode reduces playback level; reserve it for the tuner.
-      let mode: AVAudioSession.Mode = tool == .pitchMonitor ? .measurement : .default
+      // Keep the mode stable across tools to preserve playback level and fast handoffs.
+      let mode: AVAudioSession.Mode = .default
       if session.category != .playAndRecord || session.mode != mode
         || !session.categoryOptions.contains(options)
       {
