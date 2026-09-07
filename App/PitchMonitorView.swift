@@ -4,7 +4,6 @@ import SwiftUI
 struct PitchMonitorView: View {
   let pitch: PitchMonitor
   @Environment(\.openURL) private var openURL
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     if pitch.permission == .denied {
@@ -26,7 +25,6 @@ struct PitchMonitorView: View {
   private var measurement: some View {
     VStack(spacing: 24) {
       PitchRuler(position: pitch.position)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.032), value: pitch.position)
       VStack {
         Text(pitch.noteName)
           .font(.largeTitle.weight(.medium).scaled(by: 1.5))
@@ -48,49 +46,22 @@ struct PitchMonitorView: View {
   }
 }
 
-private struct PitchRuler: View, @MainActor Animatable {
-  var position: Double
+private struct PitchRuler: View {
+  let position: Double
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.scenePhase) private var scenePhase
   @ScaledMetric(relativeTo: .footnote) private var noteSpacing: CGFloat = 64
   @State private var width: CGFloat = 0
-
-  var animatableData: Double {
-    get { position }
-    set { position = newValue }
-  }
 
   var body: some View {
     let halfSpan = Double(width / (2 * noteSpacing))
     let firstNote = Int(floor(position - halfSpan)) - 1
     let lastNote = Int(ceil(position + halfSpan)) + 1
     VStack(spacing: 8) {
-      VStack(spacing: 12) {
-        ZStack {
-          ForEach(firstNote...lastNote, id: \.self) { midi in
-            Text(PitchMonitor.noteName(for: midi))
-              .font(.footnote)
-              .foregroundStyle(.secondary)
-              .fixedSize()
-              .frame(maxWidth: .infinity)
-              .offset(x: (Double(midi) - position) * noteSpacing)
-          }
-        }
-        GeometryReader { geometry in
-          ZStack(alignment: .bottom) {
-            ForEach((firstNote * 5)...(lastNote * 5), id: \.self) { tick in
-              Rectangle()
-                .fill(.secondary)
-                .frame(
-                  width: tick.isMultiple(of: 5) ? 2 : 1,
-                  height: tick.isMultiple(of: 5) ? 32 : 18
-                )
-                .offset(x: (Double(tick) / 5 - position) * noteSpacing)
-            }
-          }
-          .frame(width: geometry.size.width, height: 32, alignment: .bottom)
-        }
-        .frame(height: 32)
-
-      }
+      PitchRulerDrawing(
+        position: position, noteSpacing: noteSpacing,
+        animated: !reduceMotion && scenePhase == .active
+      )
       .mask(
         LinearGradient(
           stops: [
