@@ -1,11 +1,38 @@
 import AVFoundation
 import Foundation
-import HibikiCore
 import Testing
+
+@testable import HibikiCore
 
 @MainActor
 @Suite(.serialized)
 struct PitchPCMTests {
+  @Test func microphoneCallbackDeliversPitchFromAudioQueue() async throws {
+    let input = PitchAudioInput(source: .pcm)
+    let app = AppController(pitchInput: input)
+    app.setActive(true)
+    let callback = input.makeMicrophoneTap()
+    try await Task.detached {
+      let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1))
+      let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 512))
+      buffer.frameLength = 512
+      let data = try #require(buffer.floatChannelData)[0]
+      for frame in stride(from: 0, to: 16_384, by: 512) {
+        for index in 0..<512 {
+          data[index] = Float(0.2 * sin(2 * Double.pi * 440 * Double(frame + index) / 48_000))
+        }
+        callback(buffer, AVAudioTime(sampleTime: Int64(frame), atRate: 48_000))
+      }
+    }.value
+    let deadline = ContinuousClock.now + .seconds(2)
+    while app.pitch.noteName != "A4", ContinuousClock.now < deadline {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(app.pitch.noteName == "A4")
+    #expect(abs(app.pitch.cents) <= 5)
+    app.setActive(false)
+  }
+
   @Test func knownPCMReachesDisplayAcrossRange() throws {
     for rate in [44_100.0, 48_000.0] {
       for (frequency, name) in [

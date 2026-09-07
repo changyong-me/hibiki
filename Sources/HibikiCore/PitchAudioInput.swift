@@ -62,18 +62,22 @@ public final class PitchAudioInput: PitchInput {
         throw CocoaError(.fileReadUnknown)
       }
       configure(format: format)
-      let token = generation
-      // Copy the exact frame count. BaseTap changes frameLength to its requested size.
-      input.installTap(onBus: 0, bufferSize: 512, format: format) { [weak self] buffer, _ in
-        guard let copy = PCMDelivery(copying: buffer) else { return }
-        Task { @MainActor [weak self] in
-          guard let self, self.generation == token else { return }
-          self.receivePCM(copy.buffer)
-        }
-      }
+      input.installTap(onBus: 0, bufferSize: 512, format: format, block: makeMicrophoneTap())
       engine.prepare()
       try engine.start()
     #endif
+  }
+
+  // AVFoundation invokes this on its audio queue, outside MainActor.
+  func makeMicrophoneTap() -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void {
+    let token = generation
+    return { @Sendable [weak self] buffer, _ in
+      guard let copy = PCMDelivery(copying: buffer) else { return }
+      Task { @MainActor [weak self] in
+        guard let self, self.generation == token else { return }
+        self.receivePCM(copy.buffer)
+      }
+    }
   }
 
   public func stop() {
