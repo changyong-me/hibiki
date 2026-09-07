@@ -1,6 +1,7 @@
 import HibikiCore
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 struct KeyboardView: View {
   let controller: AppController
@@ -99,6 +100,9 @@ private final class PianoTouchView: UIView {
     backgroundColor = .clear
     isMultipleTouchEnabled = true
     clipsToBounds = true
+    let touchGesture = PianoTouchGestureRecognizer()
+    touchGesture.cancelsTouchesInView = false
+    addGestureRecognizer(touchGesture)
     registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
       (view: PianoTouchView, _: UITraitCollection) in
       view.setNeedsLayout()
@@ -208,7 +212,7 @@ private final class PianoTouchView: UIView {
     }
   }
 
-  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+  func beginTouches(_ touches: Set<UITouch>) {
     for touch in touches {
       let point = touch.location(in: self)
       let keys = controller.keyboard.keys
@@ -221,8 +225,7 @@ private final class PianoTouchView: UIView {
     }
   }
 
-  // Scrolling cancels the touch and releases its note through the same path.
-  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+  func endTouches(_ touches: Set<UITouch>) {
     for touch in touches {
       if let token = self.touches.removeValue(forKey: ObjectIdentifier(touch)) {
         controller.releaseKey(touch: token)
@@ -230,8 +233,43 @@ private final class PianoTouchView: UIView {
     }
   }
 
-  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-    touchesEnded(touches, with: event)
+}
+
+/// Tracks finger contact independently of the scroll view's pan gesture.
+private final class PianoTouchGestureRecognizer: UIGestureRecognizer {
+  private var activeTouches: Set<UITouch> = []
+
+  override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
+  override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool {
+    false
+  }
+
+  override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+    activeTouches.formUnion(touches)
+    (view as? PianoTouchView)?.beginTouches(touches)
+    state = state == .possible ? .began : .changed
+  }
+
+  override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+    state = .changed
+  }
+
+  override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+    (view as? PianoTouchView)?.endTouches(touches)
+    activeTouches.subtract(touches)
+    state = activeTouches.isEmpty ? .ended : .changed
+  }
+
+  override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+    (view as? PianoTouchView)?.endTouches(touches)
+    activeTouches.subtract(touches)
+    state = activeTouches.isEmpty ? .cancelled : .changed
+  }
+
+  override func reset() {
+    (view as? PianoTouchView)?.endTouches(activeTouches)
+    activeTouches.removeAll()
+    super.reset()
   }
 }
 
