@@ -38,6 +38,7 @@ final class PianoAudioEngine: @unchecked Sendable {
   func start(note: Int, channel: UInt8) throws {
     try work.start(for: ObjectIdentifier(self), tool: .keyboard) {
       if !engine.isRunning { try engine.start() }
+      // The bundled bank retains the original layer for velocity 100 only.
       sampler.startNote(UInt8(note), withVelocity: 100, onChannel: channel)
     } rollback: {
       stopAudio()

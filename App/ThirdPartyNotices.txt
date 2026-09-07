@@ -152,6 +152,10 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 FreePats YDP Grand Piano SF2
 
+Modified for Hibiki: restricted to C2–B6 and the layer used at velocity 100.
+Removed 100 unused samples. The retained 21 samples preserve their original
+PCM data and playback settings.
+
 Grand piano soundfont (Yamaha Disklavier Pro)
 ---------------------------------------------
 
