@@ -6,8 +6,8 @@ public struct PianoKey: Identifiable, Sendable {
   public var id: Int { midi }
   public var isBlack: Bool { [1, 3, 6, 8, 10].contains(midi % 12) }
   public var label: String {
-    let names = ["도", "도♯", "레", "레♯", "미", "파", "파♯", "솔", "솔♯", "라", "라♯", "시"]
-    return "\((midi - 36) / 12)옥 \(names[midi % 12])"
+    let names = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]
+    return "\(names[midi % 12])\(midi / 12 - 1)"
   }
 }
 

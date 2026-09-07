@@ -23,13 +23,12 @@ Soundpipe의 inih BSD-3-Clause 고지도 포함합니다. 나머지는 각 파�
 
 ## 피아노 음원
 
-FreePats Upright Piano KW small SF2, 2019-07-03 배포본을 수정 없이 포함합니다.
-[배포 파일](https://freepats.zenvoid.org/Piano/UprightPianoKW/UprightPianoKW-small-SF2-20190703.7z)의
-`readme.txt`와 `cc0.txt`를 `UprightPianoKW-readme.txt`, `UprightPianoKW-CC0.txt`로 보존합니다.
-제작자는 Gonzalo와 Roberto이며 배포 readme가 CC0 public domain dedication을 명시합니다.
-현재 [제작 페이지](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html)의
-2022-02-21 표기와 이 파일 버전을 구분합니다.
+FreePats FM Synthesized Piano #1 SF2, 2019-09-16 배포본을 수정 없이 포함합니다.
+[배포 파일](https://github.com/freepats/fm-piano1/releases/download/2019-09-16/FM-Piano1-SF2-20190916.7z)의
+`README.txt`와 `LICENSE.txt`를 `FM-Piano1-readme.txt`, `FM-Piano1-CC0.txt`로 보존합니다.
+Roberto가 Hexter 소프트웨어 신시사이저로 생성한 DX7 전자피아노 음색이며 CC0로 배포됩니다.
+[제작 페이지](https://freepats.zenvoid.org/ElectricPiano/synthesized-piano.html)
 
-- 원본 7z SHA-256: `3bd025e7c2ffa9e6f3f99215ce383c9cebbac991cfbf9be1453cdb4328ec3492`
-- 번들 SF2 SHA-256: `cf2a98eb38a32c4954b4b6e2caae4112d62dd8e892eceefdd7942b0e7d01ac2f`
+- 원본 7z SHA-256: `543774e268e00eaf13968c53d9a42eada7f13564e559d51534ed552507c971ad`
+- 번들 SF2 SHA-256: `5bbf457fa4ec98b1007fcae75f8e2f7ab39dbddea7a5f49c974059a5efdf7af4`
 - SwiftPM 리소스 번들에 SF2 하나를 포함합니다. 다운로드 경로는 앱에 없습니다.

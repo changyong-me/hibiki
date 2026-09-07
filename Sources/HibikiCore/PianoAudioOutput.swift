@@ -17,7 +17,7 @@ public final class PianoAudioOutput {
     engine.connect(sampler, to: engine.mainMixerNode, format: format)
     guard
       let bank = Bundle.module.url(
-        forResource: "UprightPianoKW-small-20190703", withExtension: "sf2")
+        forResource: "FM-Piano1-20190916", withExtension: "sf2")
     else { throw CocoaError(.fileNoSuchFile) }
     try sampler.loadSoundBankInstrument(at: bank, program: 0, bankMSB: 0x79, bankLSB: 0)
     sampler.globalTuning = 0
@@ -49,7 +49,8 @@ public final class PianoAudioOutput {
     for channel in UInt8(0)..<16 {
       sampler.sendController(120, withValue: 0, onChannel: channel)
     }
-    engine.stop()
+    // Preserve the loaded SoundFont across tool switches and interruptions.
+    engine.pause()
     AudioUnitReset(sampler.audioUnit, kAudioUnitScope_Global, 0)
   }
 

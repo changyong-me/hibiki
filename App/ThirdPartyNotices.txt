@@ -150,26 +150,20 @@ ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
-FreePats Upright Piano KW small SF2
+FreePats FM Synthesized Piano #1 SF2
 
-Upright piano KW
-----------------
+FM Synthesized Piano #1
+-----------------------
 
-Version 2019-07-03
+Version 2019-09-16
 
-This sound bank has been created from a Kawai upright piano, located in a
-living room. Thanks to Inma Martínez de Miguel for kindly letting us access to
-her home to play and record the piano.
+Sound samples and sound bank made by Roberto <roberto@zenvoid.org> for the FreePats project. Imitation of the Yamaha DX7 electric piano, a FM sythesis instrument that was popular in the 1980s. These sound samples simulate the "E. Piano 1" patch of the DX7, used in many 1980s popular songs.
 
-It was recorded by Gonzalo <humanogonzalo@gmail.com> and Roberto
-<roberto@zenvoid.org> on January 2017, using a Zoom H1 portable recorder
-mounted on a tripod in front of the piano, approximately at the place where
-the head of a piano player would be.
+Recorded from Hexter software synthesizer. Hexter is a free software program that accurately models the sound generation algorithm of the original instrument:
+http://dssi.sourceforge.net/hexter.html
 
-The raw recordings were cropped, edited, and processed by Roberto, using free
-software programs. This sound bank, in several formats and qualities, is
-available on the FreePats project web pages:
-http://freepats.zenvoid.org/Piano/acoustic-grand-piano.html#UprightKW
+Please visit FreePats web pages for updates and more content:
+http://freepats.zenvoid.org/
 
 
 Published under the terms of Creative Commons CC0 public domain dedication:

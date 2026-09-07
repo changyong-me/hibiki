@@ -5,13 +5,29 @@ import Testing
 
 @MainActor
 struct KeyboardTests {
+  @Test func stoppingPreservesPianoTimbre() throws {
+    let output = try PianoAudioOutput(offline: true)
+    let app = AppController(keyboardOutput: output)
+    app.setActive(true)
+    app.select(.keyboard)
+    app.pressKey(60, touch: 1)
+    _ = try output.render(seconds: 0.2)
+    app.select(.pitchMonitor)
+    app.select(.keyboard)
+    app.pressKey(60, touch: 2)
+    let samples = try output.render(seconds: 2)
+    let attackEnergy = samples.prefix(4800).reduce(0.0) { $0 + Double($1 * $1) }
+    let tailEnergy = samples.suffix(4800).reduce(0.0) { $0 + Double($1 * $1) }
+    #expect(tailEnergy < attackEnergy * 0.25, "Piano decay must survive a tool switch")
+  }
+
   @Test func keyboardRangeAndScrollBelongToTheSession() {
     let app = AppController()
     #expect(app.keyboard.keys.count == 60)
     #expect(app.keyboard.keys.first?.midi == 36)
-    #expect(app.keyboard.keys.first?.label == "0옥 도")
+    #expect(app.keyboard.keys.first?.label == "C2")
     #expect(app.keyboard.keys.last?.midi == 95)
-    #expect(app.keyboard.keys.last?.label == "4옥 시")
+    #expect(app.keyboard.keys.last?.label == "B6")
     #expect(app.keyboard.scrollPosition == 0.5)
     app.scrollKeyboard(to: 1)
     app.select(.keyboard)

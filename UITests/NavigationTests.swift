@@ -7,29 +7,26 @@ final class NavigationTests: XCTestCase {
     app.launchEnvironment["HIBIKI_PITCH_FIXTURE"] = "denied"
     app.launch()
     app.tabBars.buttons["메트로놈"].tap()
-    let bpm = app.buttons["metronome.bpm"]
+    let bpm = app.staticTexts["metronome.bpm"]
     XCTAssertTrue(bpm.waitForExistence(timeout: 5))
-    XCTAssertEqual(bpm.value as? String, "120")
-    app.buttons["metronome.increase"].tap()
-    XCTAssertEqual(bpm.value as? String, "121")
-    app.buttons["metronome.decrease"].tap()
-    XCTAssertEqual(bpm.value as? String, "120")
-    app.buttons["metronome.increase"].press(forDuration: 1.5)
-    XCTAssertGreaterThan(Int(bpm.value as? String ?? "0") ?? 0, 121)
-    enterBPM("200", app: app)
-    XCTAssertEqual(bpm.value as? String, "200")
-    app.buttons["metronome.increase"].press(forDuration: 1)
-    XCTAssertEqual(bpm.value as? String, "200")
-    enterBPM("201", app: app)
-    XCTAssertTrue(app.alerts["BPM을 확인하세요"].waitForExistence(timeout: 2))
-    app.alerts.buttons["확인"].tap()
-    XCTAssertEqual(bpm.value as? String, "200")
-    enterBPM("40", app: app)
-    app.buttons["metronome.decrease"].press(forDuration: 1)
-    XCTAssertEqual(bpm.value as? String, "40")
+    XCTAssertEqual(bpm.label, "120")
+    let tempo = app.sliders["metronome.tempo"]
+    tempo.adjust(toNormalizedSliderPosition: 1)
+    XCTAssertGreaterThanOrEqual(Int(bpm.label) ?? 0, 198)
+    for _ in 0..<2 where bpm.label != "200" {
+      app.buttons["metronome.increase"].tap()
+    }
+    XCTAssertEqual(bpm.label, "200")
+    tempo.adjust(toNormalizedSliderPosition: 0)
+    XCTAssertLessThanOrEqual(Int(bpm.label) ?? 201, 42)
+    for _ in 0..<2 where bpm.label != "40" {
+      app.buttons["metronome.decrease"].tap()
+    }
+    XCTAssertEqual(bpm.label, "40")
     for meter in ["2/4", "3/4", "4/4", "6/8"] {
-      app.segmentedControls.buttons[meter].tap()
-      XCTAssertTrue(app.segmentedControls.buttons[meter].isSelected)
+      app.buttons["metronome.meter"].tap()
+      app.buttons[meter].tap()
+      XCTAssertEqual(app.buttons["metronome.meter"].value as? String, meter)
     }
     let toggle = app.buttons["metronome.toggle"]
     toggle.tap()
@@ -42,11 +39,19 @@ final class NavigationTests: XCTestCase {
       predicate: NSPredicate(format: "value != %@", initialPosition), object: position)
     XCTAssertEqual(XCTWaiter.wait(for: [beat], timeout: 3), .completed)
     XCTAssertFalse(app.staticTexts["metronome.error"].exists)
-    app.buttons["metronome.increase"].tap()
-    XCTAssertEqual(bpm.value as? String, "41")
+    tempo.adjust(toNormalizedSliderPosition: 1)
+    XCTAssertGreaterThanOrEqual(Int(bpm.label) ?? 0, 198)
+    for _ in 0..<2 where bpm.label != "200" {
+      app.buttons["metronome.increase"].tap()
+    }
+    XCTAssertEqual(bpm.label, "200")
     XCTAssertEqual(toggle.label, "정지")
-    app.buttons["metronome.decrease"].tap()
-    XCTAssertEqual(bpm.value as? String, "40")
+    tempo.adjust(toNormalizedSliderPosition: 0)
+    XCTAssertLessThanOrEqual(Int(bpm.label) ?? 201, 42)
+    for _ in 0..<2 where bpm.label != "40" {
+      app.buttons["metronome.decrease"].tap()
+    }
+    XCTAssertEqual(bpm.label, "40")
     toggle.tap()
     XCTAssertEqual(position.value as? String, "정지")
     assertMetronomeResume(app)
@@ -55,34 +60,24 @@ final class NavigationTests: XCTestCase {
   @MainActor
   private func assertMetronomeResume(_ app: XCUIApplication) {
     let toggle = app.buttons["metronome.toggle"]
-    let bpm = app.buttons["metronome.bpm"]
+    let bpm = app.staticTexts["metronome.bpm"]
     toggle.tap()
     app.tabBars.buttons["건반"].tap()
     app.tabBars.buttons["메트로놈"].tap()
     XCTAssertEqual(toggle.label, "시작")
-    XCTAssertEqual(bpm.value as? String, "40")
-    XCTAssertTrue(app.segmentedControls.buttons["6/8"].isSelected)
+    XCTAssertEqual(bpm.label, "40")
+    XCTAssertEqual(app.buttons["metronome.meter"].value as? String, "6/8")
     toggle.tap()
     XCUIDevice.shared.press(.home)
     app.activate()
     XCTAssertEqual(toggle.label, "시작")
-    XCTAssertEqual(bpm.value as? String, "40")
+    XCTAssertEqual(bpm.label, "40")
     app.terminate()
     app.launch()
     app.tabBars.buttons["메트로놈"].tap()
-    XCTAssertEqual(bpm.value as? String, "120")
-    XCTAssertTrue(app.segmentedControls.buttons["4/4"].isSelected)
+    XCTAssertEqual(bpm.label, "120")
+    XCTAssertEqual(app.buttons["metronome.meter"].value as? String, "4/4")
     XCTAssertEqual(toggle.label, "시작")
-  }
-
-  @MainActor
-  private func enterBPM(_ value: String, app: XCUIApplication) {
-    app.buttons["metronome.bpm"].tap()
-    let field = app.alerts.textFields.firstMatch
-    let old = field.value as? String ?? ""
-    field.tap()
-    field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + value)
-    app.alerts.buttons["적용"].tap()
   }
 
   @MainActor
@@ -93,23 +88,19 @@ final class NavigationTests: XCTestCase {
     app.tabBars.buttons["건반"].tap()
     let middle = app.buttons["keyboard.key.66"]
     XCTAssertTrue(middle.waitForExistence(timeout: 5))
-    XCTAssertTrue(app.staticTexts["2옥"].exists)
-    let scroll = app.sliders["keyboard.scroll"]
+    let scroll = app.scrollViews["keyboard.keys"]
     XCTAssertEqual(scroll.value as? String, "50%")
-    scroll.adjust(toNormalizedSliderPosition: 0)
+    for _ in 0..<6 { scroll.swipeRight() }
     XCTAssertTrue(app.buttons["keyboard.key.36"].waitForExistence(timeout: 5))
-    assertHeldKey(app, midi: 36, label: "0옥 도")
-    XCTAssertEqual(app.staticTexts["keyboard.notes"].label, "—")
+    assertHeldKey(app, midi: 36, label: "C2")
+    XCTAssertEqual(app.buttons["keyboard.key.36"].value as? String, "해제")
     XCTAssertFalse(app.staticTexts["keyboard.error"].exists)
-    let position = scroll.value as? String
-    app.buttons["keyboard.key.40"].swipeLeft()
-    XCTAssertEqual(scroll.value as? String, position)
-    scroll.adjust(toNormalizedSliderPosition: 1)
+    for _ in 0..<6 { scroll.swipeLeft() }
     XCTAssertTrue(app.buttons["keyboard.key.95"].waitForExistence(timeout: 5))
-    assertHeldKey(app, midi: 95, label: "4옥 시")
+    assertHeldKey(app, midi: 95, label: "B6")
     XCTAssertFalse(app.staticTexts["keyboard.error"].exists)
     let end = scroll.value as? String
-    app.tabBars.buttons["피치 모니터"].tap()
+    app.tabBars.buttons["튜너"].tap()
     app.tabBars.buttons["건반"].tap()
     XCTAssertEqual(scroll.value as? String, end)
     XCUIDevice.shared.press(.home)
@@ -126,7 +117,7 @@ final class NavigationTests: XCTestCase {
     let observed = expectation(description: "Held key displays \(label)")
     let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { timer in
       let matched = MainActor.assumeIsolated {
-        app.staticTexts["keyboard.notes"].label == label
+        app.buttons["keyboard.key.\(midi)"].value as? String == "눌림"
       }
       if matched {
         observed.fulfill()
@@ -147,15 +138,17 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["pitch.note"].wait(for: \.label, toEqual: "A4", timeout: 5))
     XCTAssertEqual(app.staticTexts["pitch.frequency"].label, "440.0 Hz")
     app.tabBars.buttons["건반"].tap()
-    app.tabBars.buttons["피치 모니터"].tap()
+    app.tabBars.buttons["튜너"].tap()
     XCTAssertTrue(app.staticTexts["pitch.note"].wait(for: \.label, toEqual: "A4", timeout: 5))
     app.terminate()
     app.launchEnvironment["HIBIKI_PITCH_FIXTURE"] = "denied"
     app.launch()
     XCTAssertTrue(app.staticTexts["pitch.permission"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.buttons["설정 열기"].exists)
+    XCTAssertFalse(app.staticTexts["pitch.note"].exists)
+    XCTAssertFalse(app.staticTexts["pitch.frequency"].exists)
     app.tabBars.buttons["메트로놈"].tap()
-    XCTAssertTrue(app.navigationBars["메트로놈"].exists)
+    XCTAssertTrue(app.staticTexts["metronome.bpm"].exists)
   }
 
   @MainActor
@@ -164,28 +157,28 @@ final class NavigationTests: XCTestCase {
     app.launchEnvironment["HIBIKI_PITCH_FIXTURE"] = "denied"
     app.launch()
 
-    XCTAssertTrue(app.navigationBars["피치 모니터"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["pitch.permission"].waitForExistence(timeout: 5))
     let tabs = app.tabBars.buttons
     XCTAssertEqual(tabs.count, 3)
-    XCTAssertEqual(tabs.element(boundBy: 0).label, "피치 모니터")
-    XCTAssertEqual(tabs.element(boundBy: 1).label, "건반")
-    XCTAssertEqual(tabs.element(boundBy: 2).label, "메트로놈")
+    XCTAssertEqual(tabs.element(boundBy: 0).label, "튜너")
+    XCTAssertEqual(tabs.element(boundBy: 1).label, "메트로놈")
+    XCTAssertEqual(tabs.element(boundBy: 2).label, "건반")
 
     tabs["건반"].tap()
-    XCTAssertTrue(app.navigationBars["건반"].exists)
+    XCTAssertTrue(app.scrollViews["keyboard.keys"].exists)
     tabs["메트로놈"].tap()
-    XCTAssertTrue(app.navigationBars["메트로놈"].exists)
+    XCTAssertTrue(app.staticTexts["metronome.bpm"].exists)
 
     XCUIDevice.shared.press(.home)
     app.activate()
-    XCTAssertTrue(app.navigationBars["메트로놈"].exists)
-    XCTAssertTrue(tabs["피치 모니터"].wait(for: \.isHittable, toEqual: true, timeout: 5))
-    tabs["피치 모니터"].tap()
-    XCTAssertTrue(app.navigationBars["피치 모니터"].exists)
+    XCTAssertTrue(app.staticTexts["metronome.bpm"].exists)
+    XCTAssertTrue(tabs["튜너"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+    tabs["튜너"].tap()
+    XCTAssertTrue(app.staticTexts["pitch.permission"].exists)
 
     tabs["건반"].tap()
     app.terminate()
     app.launch()
-    XCTAssertTrue(app.navigationBars["피치 모니터"].waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["pitch.permission"].waitForExistence(timeout: 5))
   }
 }
