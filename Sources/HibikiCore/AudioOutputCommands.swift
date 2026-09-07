@@ -24,17 +24,22 @@ final class AudioOutputCommands {
       do {
         try operation()
       } catch {
+        request.cancel()
         Task { @MainActor [weak self] in
-          guard !request.isCancelled else { return }
-          self?.onFailure?()
+          guard let self, self.request === request else { return }
+          self.onFailure?()
         }
       }
     }
   }
 
-  func stop(_ operation: @escaping @Sendable () -> Void) {
+  func replace() {
     request.cancel()
     request = AudioRequest()
+  }
+
+  func stop(_ operation: @escaping @Sendable () -> Void) {
+    replace()
     if offline { work.sync(operation) } else { work.submit(operation) }
   }
 }

@@ -19,8 +19,20 @@ public final class MetronomeAudioOutput {
     }
   }
 
+  func prepare() throws {
+    try commands.run { [engine] in try engine.prepare() }
+  }
+
+  func silence() {
+    commands.stop { [engine] in engine.silence() }
+    position = nil
+    refreshPending = false
+  }
+
   func start(bpm: Int, meter: Meter) throws {
-    stop()
+    commands.replace()
+    position = nil
+    refreshPending = false
     try commands.run { [engine] in try engine.start(bpm: bpm, meter: meter) }
   }
 

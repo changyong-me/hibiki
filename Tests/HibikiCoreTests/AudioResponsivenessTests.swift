@@ -150,6 +150,77 @@ struct AudioResponsivenessTests {
     await session.work.drain()
   }
 
+  @Test func firstKeyAfterTunerDoesNotWaitForSessionDeactivation() async throws {
+    let hardware = RecordingAudioHardware(deactivationDelay: 0.15)
+    let session = AudioSession(hardware: hardware)
+    let microphone = SlowMicrophone()
+    let piano = try PianoAudioOutput(offline: true, audioSession: session)
+    let app = AppController(
+      pitchInput: PitchAudioInput(audioSession: session, microphone: microphone),
+      keyboardOutput: piano, audioSession: session)
+    app.setActive(true)
+    await session.work.drain()
+    let began = ContinuousClock.now
+    app.select(.keyboard)
+    app.pressKey(69, touch: 1)
+    let elapsed = began.duration(to: .now)
+    #expect(elapsed < .milliseconds(100), "First key waited for session teardown: \(elapsed)")
+    #expect(try piano.render(seconds: 0.1).contains { abs($0) > 0.001 })
+    #expect(hardware.activeTool == .keyboard)
+    #expect(hardware.deactivations == 0)
+    app.setActive(false)
+    await session.work.drain()
+    #expect(hardware.activeTool == nil)
+    #expect(hardware.deactivations == 1)
+  }
+
+  @Test func idleMetronomeKeepsPlaybackReadyWithoutPlaying() async throws {
+    let hardware = RecordingAudioHardware()
+    let session = AudioSession(hardware: hardware)
+    let metronome = try MetronomeAudioOutput(offline: true, audioSession: session)
+    let app = AppController(
+      pitchInput: PitchAudioInput(audioSession: session, microphone: SlowMicrophone()),
+      metronomeOutput: metronome, audioSession: session)
+    app.setActive(true)
+    await session.work.drain()
+    app.select(.metronome)
+    await session.work.drain()
+    #expect(hardware.activeTool == .metronome)
+    #expect(hardware.deactivations == 0)
+    #expect(!app.pitch.isRunning)
+    #expect(!app.metronome.isPlaying)
+    #expect(try metronome.render(seconds: 0.1).allSatisfy { abs($0) < 0.0001 })
+    app.setActive(false)
+    await session.work.drain()
+    #expect(hardware.activeTool == nil)
+    #expect(hardware.deactivations == 1)
+  }
+
+  @Test func failedHandoffReleasesTheSessionAndKeyboardCanRetry() async throws {
+    let hardware = RecordingAudioHardware()
+    let session = AudioSession(hardware: hardware)
+    let piano = try PianoAudioOutput(offline: true, audioSession: session)
+    let app = AppController(
+      pitchInput: PitchAudioInput(audioSession: session, microphone: SlowMicrophone()),
+      keyboardOutput: piano, audioSession: session)
+    app.setActive(true)
+    await session.work.drain()
+    hardware.failActivation = true
+    app.select(.keyboard)
+    await session.work.drain()
+    #expect(app.keyboard.errorMessage != nil)
+    #expect(hardware.activeTool == nil)
+    #expect(hardware.deactivations == 1)
+    hardware.failActivation = false
+    app.pressKey(69, touch: 1)
+    #expect(app.keyboard.errorMessage == nil)
+    #expect(try piano.render(seconds: 0.1).contains { abs($0) > 0.001 })
+    app.interruptionBegan()
+    await session.work.drain()
+    #expect(hardware.activeTool == nil)
+    #expect(app.keyboard.pressedNotes.isEmpty)
+  }
+
   private func waitUntil(_ condition: () -> Bool) async throws {
     let deadline = ContinuousClock.now + .seconds(10)
     while !condition(), ContinuousClock.now < deadline {
@@ -163,10 +234,16 @@ private final class RecordingAudioHardware: AudioSessionHardware, Sendable {
   private struct State {
     var activeTool: Tool?
     var failActivation = false
+    var deactivations = 0
   }
   private let state: Mutex<State>
-  init(failActivation: Bool = false) { state = Mutex(State(failActivation: failActivation)) }
+  private let deactivationDelay: TimeInterval
+  init(failActivation: Bool = false, deactivationDelay: TimeInterval = 0) {
+    state = Mutex(State(failActivation: failActivation))
+    self.deactivationDelay = deactivationDelay
+  }
   var activeTool: Tool? { state.withLock { $0.activeTool } }
+  var deactivations: Int { state.withLock { $0.deactivations } }
   var failActivation: Bool {
     get { state.withLock { $0.failActivation } }
     set { state.withLock { $0.failActivation = newValue } }
@@ -177,7 +254,13 @@ private final class RecordingAudioHardware: AudioSessionHardware, Sendable {
       if $0.failActivation { throw CocoaError(.fileReadUnknown) }
     }
   }
-  func deactivate() { state.withLock { $0.activeTool = nil } }
+  func deactivate() {
+    if activeTool == .pitchMonitor { Thread.sleep(forTimeInterval: deactivationDelay) }
+    state.withLock {
+      $0.activeTool = nil
+      $0.deactivations += 1
+    }
+  }
 }
 
 private final class SlowMicrophone: MicrophoneCapture, Sendable {

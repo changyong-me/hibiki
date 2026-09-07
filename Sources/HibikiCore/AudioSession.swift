@@ -16,6 +16,12 @@ public final class AudioSession {
 
   init(hardware: any AudioSessionHardware) { work = AudioWorkQueue(hardware: hardware) }
 
+  func handoff(_ change: () -> Void) {
+    work.submit { [work] in work.beginHandoff() }
+    change()
+    work.submit { [work] in work.endHandoff() }
+  }
+
   func start(
     for owner: AnyObject, tool: Tool,
     audio: () throws -> Void, rollback: () -> Void
@@ -31,7 +37,7 @@ public final class AudioSession {
       try audio()
     } catch {
       rollback()
-      work.sync { work.deactivate() }
+      work.sync { work.rollbackStart(for: owner) }
       throw error
     }
   }
@@ -104,16 +110,23 @@ private struct SystemAudioSessionHardware: AudioSessionHardware {
   func activate(for tool: Tool) throws {
     #if os(iOS)
       let session = AVAudioSession.sharedInstance()
-      if tool == .pitchMonitor {
-        try session.setCategory(.record, mode: .measurement)
+      let options: AVAudioSession.CategoryOptions = [
+        .defaultToSpeaker, .allowBluetoothA2DP, .allowAirPlay,
+      ]
+      if session.category != .playAndRecord || session.mode != .measurement
+        || !session.categoryOptions.contains(options)
+      {
+        try session.setCategory(.playAndRecord, mode: .measurement, options: options)
+      }
+      if abs(session.preferredIOBufferDuration - 0.005) > 0.000001 {
         try session.setPreferredIOBufferDuration(0.005)
-        try session.setActive(true)
-        if let builtIn = session.availableInputs?.first(where: { $0.portType == .builtInMic }) {
-          try session.setPreferredInput(builtIn)
-        }
-      } else {
-        try session.setCategory(.playback, mode: .default)
-        try session.setActive(true)
+      }
+      try session.setActive(true)
+      if tool == .pitchMonitor,
+        let builtIn = session.availableInputs?.first(where: { $0.portType == .builtInMic }),
+        session.preferredInput?.uid != builtIn.uid
+      {
+        try session.setPreferredInput(builtIn)
       }
     #endif
   }

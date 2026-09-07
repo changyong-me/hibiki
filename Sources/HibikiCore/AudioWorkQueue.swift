@@ -7,6 +7,8 @@ final class AudioWorkQueue: @unchecked Sendable {
   private let queue = DispatchQueue(label: "me.changyong.Hibiki.audio", qos: .userInitiated)
   private let hardware: any AudioSessionHardware
   private var owner: ObjectIdentifier?
+  private var handingOff = false
+  private var sessionActive = false
 
   init(hardware: any AudioSessionHardware) { self.hardware = hardware }
 
@@ -32,21 +34,30 @@ final class AudioWorkQueue: @unchecked Sendable {
       claim(owner)
     } catch {
       rollback()
-      deactivate()
+      rollbackStart(for: owner)
       throw error
     }
   }
 
+  func rollbackStart(for owner: ObjectIdentifier) {
+    dispatchPrecondition(condition: .onQueue(queue))
+    if handingOff, let previous = self.owner, previous != owner { return }
+    deactivate()
+  }
+
   func checkOwner(_ owner: ObjectIdentifier) throws {
     dispatchPrecondition(condition: .onQueue(queue))
-    guard self.owner == nil || self.owner == owner else {
+    guard handingOff || self.owner == nil || self.owner == owner else {
       throw CocoaError(.featureUnsupported)
     }
   }
 
   func activate(for tool: Tool) throws {
     dispatchPrecondition(condition: .onQueue(queue))
-    if owner == nil { try hardware.activate(for: tool) }
+    if owner == nil || handingOff {
+      sessionActive = true
+      try hardware.activate(for: tool)
+    }
   }
 
   func claim(_ owner: ObjectIdentifier) {
@@ -56,15 +67,26 @@ final class AudioWorkQueue: @unchecked Sendable {
 
   func deactivate() {
     dispatchPrecondition(condition: .onQueue(queue))
-    hardware.deactivate()
+    if sessionActive { hardware.deactivate() }
+    sessionActive = false
     owner = nil
+  }
+
+  func beginHandoff() {
+    dispatchPrecondition(condition: .onQueue(queue))
+    handingOff = true
+  }
+
+  func endHandoff() {
+    dispatchPrecondition(condition: .onQueue(queue))
+    handingOff = false
+    if owner == nil { deactivate() }
   }
 
   func stop(for owner: ObjectIdentifier) {
     dispatchPrecondition(condition: .onQueue(queue))
     guard self.owner == owner else { return }
-    hardware.deactivate()
-    self.owner = nil
+    if handingOff { self.owner = nil } else { deactivate() }
   }
 }
 

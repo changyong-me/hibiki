@@ -67,8 +67,14 @@ public final class Keyboard: ToolController {
     }
     if !selected || !active || interrupted {
       clear()
-    } else if case .audioRouteChanged = event {
-      clear()
+      return
+    }
+    if case .audioRouteChanged = event { clear() }
+    do {
+      try output?.prepare()
+      errorMessage = nil
+    } catch {
+      failed()
     }
   }
 

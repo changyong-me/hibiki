@@ -71,12 +71,16 @@ public final class Metronome: ToolController {
   }
 
   private func failed() {
-    stop()
+    stop(releaseSession: true)
     errorMessage = "메트로놈 소리를 재생할 수 없습니다."
   }
 
-  func stop() {
-    output?.stop()
+  func stop(releaseSession: Bool = false) {
+    if selected, active, !interrupted, !releaseSession {
+      output?.silence()
+    } else {
+      output?.stop()
+    }
     isPlaying = false
     position = nil
   }
@@ -93,8 +97,17 @@ public final class Metronome: ToolController {
     case .activityChanged(let value): active = value
     case .interruptionBegan: interrupted = true
     case .interruptionEnded: interrupted = false
-    case .audioRouteChanged: stop()
+    case .audioRouteChanged: stop(releaseSession: true)
     }
-    if !selected || !active || interrupted { stop() }
+    guard selected, active, !interrupted else {
+      stop()
+      return
+    }
+    do {
+      try output?.prepare()
+      errorMessage = nil
+    } catch {
+      failed()
+    }
   }
 }

@@ -48,12 +48,26 @@ final class MetronomeAudioEngine: @unchecked Sendable {
     return beat.index * meter.subdivisions + subdivision
   }
 
+  func prepare() throws {
+    try work.start(for: ObjectIdentifier(self), tool: .metronome) {
+      if !engine.isRunning { try engine.start() }
+    } rollback: {
+      stopAudio()
+    }
+  }
+
+  func silence() {
+    running = false
+    player.stop()
+    beats.removeAll()
+  }
+
   func start(bpm: Int, meter: Meter) throws {
-    stop()
+    silence()
     self.bpm = bpm
     self.meter = meter
     try work.start(for: ObjectIdentifier(self), tool: .metronome) {
-      try engine.start()
+      if !engine.isRunning { try engine.start() }
       running = true
       origin = 0
       renderedOrigin = engine.manualRenderingSampleTime
@@ -134,10 +148,8 @@ final class MetronomeAudioEngine: @unchecked Sendable {
   }
 
   private func stopAudio() {
-    running = false
-    player.stop()
+    silence()
     engine.stop()
-    beats.removeAll()
   }
 
   /// Renders the production player and scheduler through the engine's controlled audio clock.

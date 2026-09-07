@@ -26,6 +26,14 @@ final class PianoAudioEngine: @unchecked Sendable {
     engine.prepare()
   }
 
+  func prepare() throws {
+    try work.start(for: ObjectIdentifier(self), tool: .keyboard) {
+      if !engine.isRunning { try engine.start() }
+    } rollback: {
+      stopAudio()
+    }
+  }
+
   func start(note: Int, channel: UInt8) throws {
     try work.start(for: ObjectIdentifier(self), tool: .keyboard) {
       if !engine.isRunning { try engine.start() }

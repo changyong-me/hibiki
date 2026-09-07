@@ -32,6 +32,7 @@ public final class AppController {
 
   @ObservationIgnored private let tools: [Tool: any ToolController]
   @ObservationIgnored private let now: () -> TimeInterval
+  @ObservationIgnored private let audioSession: AudioSession?
 
   /// Inject audio-backed tools and a monotonic clock at the composition root.
   public init(
@@ -39,6 +40,7 @@ public final class AppController {
     pitchInput: (any PitchInput)? = nil,
     keyboardOutput: PianoAudioOutput? = nil,
     metronomeOutput: MetronomeAudioOutput? = nil,
+    audioSession: AudioSession? = nil,
     now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
   ) {
     pitch = tools[.pitchMonitor] as? PitchMonitor ?? PitchMonitor(input: pitchInput, now: now)
@@ -50,6 +52,7 @@ public final class AppController {
     if connectedTools[.pitchMonitor] == nil { connectedTools[.pitchMonitor] = pitch }
     self.tools = connectedTools
     self.now = now
+    self.audioSession = audioSession
     let time = now()
     for (tool, controller) in connectedTools {
       controller.receive(.activityChanged(isActive: false), at: time)
@@ -59,10 +62,22 @@ public final class AppController {
 
   public func select(_ tool: Tool) {
     guard tool != selectedTool else { return }
-    let time = now()
-    tools[selectedTool]?.receive(.selectionChanged(isSelected: false), at: time)
-    selectedTool = tool
-    tools[tool]?.receive(.selectionChanged(isSelected: true), at: time)
+    let prepareOutputFirst =
+      isActive && audioSession != nil
+      && tool != .pitchMonitor
+    let change = {
+      let time = self.now()
+      let previous = self.selectedTool
+      self.selectedTool = tool
+      if prepareOutputFirst {
+        self.tools[tool]?.receive(.selectionChanged(isSelected: true), at: time)
+        self.tools[previous]?.receive(.selectionChanged(isSelected: false), at: time)
+      } else {
+        self.tools[previous]?.receive(.selectionChanged(isSelected: false), at: time)
+        self.tools[tool]?.receive(.selectionChanged(isSelected: true), at: time)
+      }
+    }
+    if isActive, let audioSession { audioSession.handoff(change) } else { change() }
   }
 
   public func setActive(_ active: Bool) {

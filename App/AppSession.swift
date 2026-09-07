@@ -17,13 +17,13 @@ final class AppSession {
       if let fixture = ProcessInfo.processInfo.environment["HIBIKI_PITCH_FIXTURE"] {
         controller = AppController(
           pitchInput: PreviewPitchInput(fixture: fixture), keyboardOutput: piano,
-          metronomeOutput: metronome)
+          metronomeOutput: metronome, audioSession: audioSession)
         return
       }
     #endif
     controller = AppController(
       pitchInput: PitchAudioInput(audioSession: audioSession), keyboardOutput: piano,
-      metronomeOutput: metronome)
+      metronomeOutput: metronome, audioSession: audioSession)
     audioSession.connect(to: controller)
   }
 }

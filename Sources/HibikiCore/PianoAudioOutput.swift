@@ -15,6 +15,10 @@ public final class PianoAudioOutput {
     engine = try commands.work.sync { try PianoAudioEngine(offline: offline, work: commands.work) }
   }
 
+  func prepare() throws {
+    try commands.run { [engine] in try engine.prepare() }
+  }
+
   func start(note: Int, channel: UInt8) throws {
     try commands.run { [engine] in try engine.start(note: note, channel: channel) }
   }
