@@ -6,11 +6,13 @@ import SwiftUI
 @Observable
 final class AppSession {
   let controller: AppController
-  private var audioEvents: AudioSessionEvents?
+  private let audioSession: AudioSession
 
   init() {
-    let piano = try? PianoAudioOutput()
-    let metronome = try? MetronomeAudioOutput()
+    let audioSession = AudioSession()
+    self.audioSession = audioSession
+    let piano = try? PianoAudioOutput(audioSession: audioSession)
+    let metronome = try? MetronomeAudioOutput(audioSession: audioSession)
     #if DEBUG
       if let fixture = ProcessInfo.processInfo.environment["HIBIKI_PITCH_FIXTURE"] {
         controller = AppController(
@@ -20,8 +22,9 @@ final class AppSession {
       }
     #endif
     controller = AppController(
-      pitchInput: PitchAudioInput(), keyboardOutput: piano, metronomeOutput: metronome)
-    audioEvents = AudioSessionEvents(controller: controller)
+      pitchInput: PitchAudioInput(audioSession: audioSession), keyboardOutput: piano,
+      metronomeOutput: metronome)
+    audioSession.connect(to: controller)
   }
 }
 

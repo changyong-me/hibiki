@@ -7,10 +7,11 @@ public final class PianoAudioOutput {
   private let engine = AVAudioEngine()
   private let sampler = AVAudioUnitSampler()
   private let offline: Bool
-  private var sessionActive = false
+  private let audioSession: AudioSession
 
-  public init(offline: Bool = false) throws {
+  public init(offline: Bool = false, audioSession: AudioSession? = nil) throws {
     self.offline = offline
+    self.audioSession = audioSession ?? (offline ? .offline : .shared)
     engine.attach(sampler)
     let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!
     engine.connect(sampler, to: engine.mainMixerNode, format: format)
@@ -27,16 +28,12 @@ public final class PianoAudioOutput {
   }
 
   func start(note: Int, channel: UInt8) throws {
-    #if os(iOS)
-      if !offline && !sessionActive {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .default)
-        try session.setActive(true)
-        sessionActive = true
-      }
-    #endif
-    if !engine.isRunning { try engine.start() }
-    sampler.startNote(UInt8(note), withVelocity: 100, onChannel: channel)
+    try audioSession.start(for: self, tool: .keyboard) {
+      if !engine.isRunning { try engine.start() }
+      sampler.startNote(UInt8(note), withVelocity: 100, onChannel: channel)
+    } rollback: {
+      stopAudio()
+    }
   }
 
   func release(note: Int, channel: UInt8) {
@@ -44,17 +41,16 @@ public final class PianoAudioOutput {
   }
 
   func stopAll() {
+    stopAudio()
+    audioSession.stop(for: self)
+  }
+
+  private func stopAudio() {
     for channel in UInt8(0)..<16 {
       sampler.sendController(120, withValue: 0, onChannel: channel)
     }
     engine.stop()
     AudioUnitReset(sampler.audioUnit, kAudioUnitScope_Global, 0)
-    #if os(iOS)
-      if sessionActive {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        sessionActive = false
-      }
-    #endif
   }
 
   /// Captures the real sampler output for controlled offline verification.

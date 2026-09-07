@@ -8,7 +8,7 @@ public final class MetronomeAudioOutput {
   private let player = AVAudioPlayerNode()
   private let offline: Bool
   private let rate = 48000.0
-  private var sessionActive = false
+  private let audioSession: AudioSession
   private var running = false
   private var meter: Meter = .fourFour
   private var bpm = 120
@@ -23,8 +23,9 @@ public final class MetronomeAudioOutput {
   private var beats: [Beat] = []
   private let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1)!
 
-  public init(offline: Bool = false) throws {
+  public init(offline: Bool = false, audioSession: AudioSession? = nil) throws {
     self.offline = offline
+    self.audioSession = audioSession ?? (offline ? .offline : .shared)
     engine.attach(player)
     engine.connect(player, to: engine.mainMixerNode, format: format)
     if offline {
@@ -52,22 +53,18 @@ public final class MetronomeAudioOutput {
     stop()
     self.bpm = bpm
     self.meter = meter
-    #if os(iOS)
-      if !offline {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playback, mode: .default)
-        try session.setActive(true)
-        sessionActive = true
-      }
-    #endif
-    try engine.start()
-    running = true
-    origin = 0
-    renderedOrigin = engine.manualRenderingSampleTime
-    beats = [Beat(frame: 0, index: 0, period: period)]
-    queuedUntil = 0
-    refresh()
-    player.play()
+    try audioSession.start(for: self, tool: .metronome) {
+      try engine.start()
+      running = true
+      origin = 0
+      renderedOrigin = engine.manualRenderingSampleTime
+      beats = [Beat(frame: 0, index: 0, period: period)]
+      queuedUntil = 0
+      refresh()
+      player.play()
+    } rollback: {
+      stopAudio()
+    }
   }
 
   private var period: Int64 { Int64((60 * rate / Double(bpm)).rounded()) }
@@ -133,16 +130,15 @@ public final class MetronomeAudioOutput {
   }
 
   func stop() {
+    stopAudio()
+    audioSession.stop(for: self)
+  }
+
+  private func stopAudio() {
     running = false
     player.stop()
     engine.stop()
     beats.removeAll()
-    #if os(iOS)
-      if sessionActive {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        sessionActive = false
-      }
-    #endif
   }
 
   /// Renders the production player and scheduler through the engine's controlled audio clock.

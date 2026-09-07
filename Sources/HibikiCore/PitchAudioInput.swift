@@ -9,7 +9,9 @@ import Foundation
 public final class PitchAudioInput: PitchInput {
   public enum Source { case microphone, pcm }
   private let source: Source
+  private let audioSession: AudioSession
   private var engine: AVAudioEngine?
+  private var hasMicrophoneTap = false
   private var taps: [PitchTap] = []
   private var analyzedFrames = 0
   private var candidates: [PitchSample] = []
@@ -20,7 +22,10 @@ public final class PitchAudioInput: PitchInput {
   private var currentAmplitude: Float = 0
   public private(set) var sampleRate: Double = 0
 
-  public init(source: Source = .microphone) { self.source = source }
+  public init(source: Source = .microphone, audioSession: AudioSession? = nil) {
+    self.source = source
+    self.audioSession = audioSession ?? (source == .pcm ? .offline : .shared)
+  }
 
   public var permission: MicrophonePermission {
     if source == .pcm { return .granted }
@@ -44,28 +49,26 @@ public final class PitchAudioInput: PitchInput {
 
   public func start(handler: @escaping @MainActor (PitchSample) -> Void) throws {
     stop()
-    self.handler = handler
-    guard source == .microphone else { return }
-    #if os(iOS)
-      let session = AVAudioSession.sharedInstance()
-      try session.setCategory(.record, mode: .measurement)
-      try session.setPreferredIOBufferDuration(0.005)
-      try session.setActive(true)
-      if let builtIn = session.availableInputs?.first(where: { $0.portType == .builtInMic }) {
-        try session.setPreferredInput(builtIn)
-      }
-      let engine = AVAudioEngine()
-      self.engine = engine
-      let input = engine.inputNode
-      let format = input.outputFormat(forBus: 0)
-      guard format.sampleRate > 0, format.channelCount > 0 else {
-        throw CocoaError(.fileReadUnknown)
-      }
-      configure(format: format)
-      input.installTap(onBus: 0, bufferSize: 512, format: format, block: makeMicrophoneTap())
-      engine.prepare()
-      try engine.start()
-    #endif
+    try audioSession.start(for: self, tool: .pitchMonitor) {
+      self.handler = handler
+      guard source == .microphone else { return }
+      #if os(iOS)
+        let engine = AVAudioEngine()
+        self.engine = engine
+        let input = engine.inputNode
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else {
+          throw CocoaError(.fileReadUnknown)
+        }
+        configure(format: format)
+        input.installTap(onBus: 0, bufferSize: 512, format: format, block: makeMicrophoneTap())
+        hasMicrophoneTap = true
+        engine.prepare()
+        try engine.start()
+      #endif
+    } rollback: {
+      stopAudio()
+    }
   }
 
   // AVFoundation invokes this on its audio queue, outside MainActor.
@@ -81,24 +84,22 @@ public final class PitchAudioInput: PitchInput {
   }
 
   public func stop() {
-    #if os(iOS)
-      let wasStarted = handler != nil || engine != nil
-    #endif
+    stopAudio()
+    audioSession.stop(for: self)
+  }
+
+  private func stopAudio() {
     generation += 1
     if let engine {
-      engine.inputNode.removeTap(onBus: 0)
+      if hasMicrophoneTap { engine.inputNode.removeTap(onBus: 0) }
       engine.stop()
     }
+    hasMicrophoneTap = false
     engine = nil
     taps.removeAll()
     format = nil
     recentSamples.removeAll(keepingCapacity: true)
     handler = nil
-    #if os(iOS)
-      if source == .microphone, wasStarted {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-      }
-    #endif
   }
 
   public func receivePCM(_ buffer: AVAudioPCMBuffer) {

@@ -9,7 +9,8 @@
       let input = TestPitchInput()
       let app = AppController(pitchInput: input)
       let center = NotificationCenter()
-      let events = AudioSessionEvents(controller: app, center: center)
+      let session = AudioSession()
+      session.connect(to: app, center: center)
       app.setActive(true)
       for tool in [Tool.keyboard, .metronome] {
         app.select(tool)
@@ -24,14 +25,15 @@
           #expect(app.pitch.isRunning)
         }
       }
-      withExtendedLifetime(events) {}
+      withExtendedLifetime(session) {}
     }
 
     @Test func externalRouteChangesStillRestartSelectedPitch() async {
       let input = TestPitchInput()
       let app = AppController(pitchInput: input)
       let center = NotificationCenter()
-      let events = AudioSessionEvents(controller: app, center: center)
+      let session = AudioSession()
+      session.connect(to: app, center: center)
       app.setActive(true)
       for reason in [
         AVAudioSession.RouteChangeReason.newDeviceAvailable,
@@ -48,7 +50,7 @@
         input.send(frequency: 659.255, amplitude: 0.1)
         #expect(app.pitch.noteName == "E5")
       }
-      withExtendedLifetime(events) {}
+      withExtendedLifetime(session) {}
     }
   }
 #endif

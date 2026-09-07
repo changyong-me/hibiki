@@ -6,10 +6,10 @@ SwiftUI는 이 객체의 Observation 상태를 읽고 `select`와 `setActive`를
 
 ## 도구 연결
 
-각 기능은 `ToolController`를 구현합니다. 앱 구성 지점인 `HibikiApp`에서 구현 객체를
-만들고 `AppController(tools: [.pitchMonitor: pitch, .keyboard: keyboard, .metronome: metronome])`에
-주입합니다. 구현된 도구만 등록할 수 있습니다. 피치 모니터는 `pitchInput`에 입력
-어댑터를 전달하면 기본 등록됩니다. `AppController.pitch`에서 표시 상태를 읽습니다.
+각 기능은 `ToolController`를 구현합니다. `HibikiApp`이 소유하는 `AppSession`에서
+하나의 `AudioSession`을 만들고 세 오디오 구현에 주입합니다. 이 입력과 출력을
+`AppController`에 전달하면 각 도구가 기본 등록됩니다. `tools`에는 도구 객체를
+직접 주입할 수 있습니다. `AppController.pitch`에서 피치 표시 상태를 읽습니다.
 
 제어 계층은 다음 사건을 도구로 전달합니다.
 
@@ -17,12 +17,29 @@ SwiftUI는 이 객체의 Observation 상태를 읽고 `select`와 `setActive`를
 - 탭 선택: 이전 도구 선택 해제와 새 도구 선택. 같은 탭 재선택은 무시합니다.
 - 앱 활성 변경: 모든 도구에 활성 여부 전달. SwiftUI의 scenePhase에 연결되어 있습니다.
 - `interruptionBegan`, `interruptionEnded(shouldResume:)`, `audioRouteChanged`: 모든 도구에
-  외부 사건 전달. AppSession이 AVAudioSession 알림을 연결합니다. 피치 모니터는
+  외부 사건 전달. `AudioSession.connect(to:)`가 AVAudioSession 알림을 연결합니다. 피치 모니터는
   활성·선택·권한·중단 상태에 따라 자동 재개합니다.
 
 도구는 선택 여부·활성 여부를 보관하고 각 기능의 정책에 따라 오디오를 제어합니다.
 화면은 오디오 엔진을 직접 소유하거나 호출하지 않습니다. 앱 제어 객체는 MainActor에서
 접근합니다. 실시간 오디오 콜백은 후속 오디오 어댑터에서 안전하게 상태를 전달해야 합니다.
+
+## 오디오 세션 관리
+
+`AudioSession`은 record/playback 설정, 활성화·비활성화, 자체 변경 알림 판별을
+함께 소유합니다. 입력·출력은 시작할 오디오 동작과 실패 시 정리 동작을 전달합니다.
+세션 활성화와 오디오 시작이 모두 성공해야 해당 객체의 사용을 확정합니다.
+실패하면 오디오를 먼저 정리하고 세션 비활성화를 시도한 뒤 원래 오류를 전달합니다.
+이미 사용 중인 객체의 추가 발음은 세션을 다시 설정하지 않습니다.
+
+정지 시 각 입력·출력이 오디오를 먼저 정리한 뒤 세션을 반환합니다. 현재 사용 객체와
+다른 객체의 반환은 무시하므로 비선택 도구의 정리가 선택 도구의 세션을 끄지 않습니다.
+다른 객체가 사용 중인 세션을 시작하려는 요청은 오류로 반환합니다.
+
+오프라인 출력과 PCM 입력은 기본적으로 독립된 오프라인 세션을 사용합니다.
+세션을 명시적으로 주입하면 오프라인 오디오에서도 동일한 소유권 전환을 검증할 수 있습니다.
+실시간 입력·출력을 별도로 만들 때의 기본값은 `AudioSession.shared`입니다.
+알림의 categoryChange·override 제외와 도구별 재개 정책은 그대로 유지합니다.
 
 ## 외부 입력과 시간
 

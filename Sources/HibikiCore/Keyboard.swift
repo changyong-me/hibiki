@@ -37,6 +37,7 @@ public final class Keyboard: ToolController {
       pressedNotes = Set(touches.values)
       errorMessage = nil
     } catch {
+      clear()
       errorMessage = "피아노 소리를 재생할 수 없습니다."
     }
   }
