@@ -48,7 +48,7 @@
       let (window, ruler) = try makeRuler()
       defer { window.isHidden = true }
       ruler.setPosition(73, animated: true)
-      try await Task.sleep(for: .milliseconds(150))
+      try await Task.sleep(for: .milliseconds(350))
       #expect(abs(ruler.position - 73) < 0.0001)
       #expect(ruler.positions.allSatisfy { (69...73).contains($0) })
       let count = ruler.frames.count

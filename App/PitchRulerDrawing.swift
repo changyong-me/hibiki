@@ -94,8 +94,8 @@ class PitchRulerCanvas: UIView {
     let elapsed = max(0, time - (lastFrame ?? time))
     lastFrame = time
     // Critically damped motion preserves velocity when a new measurement arrives.
-    // A stationary target is 95% reached in 32 ms, independent of display refresh rate.
-    let omega = 150.0
+    // A stationary target is 95% reached in 95 ms, independent of display refresh rate.
+    let omega = 50.0
     let offset = position - target
     let coefficient = velocity + omega * offset
     let decay = exp(-omega * elapsed)

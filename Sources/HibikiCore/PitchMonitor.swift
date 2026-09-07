@@ -52,6 +52,7 @@ public final class PitchMonitor: ToolController {
   @ObservationIgnored private var interrupted = false
   @ObservationIgnored private var invalidSince: TimeInterval?
   @ObservationIgnored private var lastValid: TimeInterval?
+  @ObservationIgnored private var lastMeasurement: Double?
   @ObservationIgnored private var permissionTask: Task<Void, Never>?
 
   public init(input: (any PitchInput)?, now: @escaping () -> TimeInterval) {
@@ -124,6 +125,7 @@ public final class PitchMonitor: ToolController {
     isFaded = true
     invalidSince = nil
     lastValid = nil
+    lastMeasurement = nil
   }
 
   private func accept(_ sample: PitchSample) {
@@ -138,11 +140,15 @@ public final class PitchMonitor: ToolController {
       return
     }
     let measured = 69 + 12 * log2(sample.frequency / 440)
-    if !isFaded, invalidSince == nil, abs(measured - position) < 0.15 {
+    // Compare measurements, not the lagging display position, to keep glides even.
+    if !isFaded, invalidSince == nil, let lastMeasurement,
+      abs(measured - lastMeasurement) < 0.15
+    {
       position += 0.5 * (measured - position)
     } else {
       position = measured
     }
+    lastMeasurement = measured
     frequency = 440 * pow(2, (position - 69) / 12)
     cents = (position - position.rounded()) * 100
     noteName = Self.noteName(for: Int(position.rounded()))

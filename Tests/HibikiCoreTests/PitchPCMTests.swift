@@ -7,6 +7,41 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct PitchPCMTests {
+  @Test(arguments: [44_100.0, 48_000.0])
+  func continuousGlideProducesEvenPositionSteps(rate: Double) throws {
+    for direction in [-1.0, 1.0] {
+      let input = PitchAudioInput(source: .pcm)
+      let app = AppController(pitchInput: input)
+      app.setActive(true)
+      defer { app.setActive(false) }
+      let format = try #require(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1))
+      let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 512))
+      buffer.frameLength = 512
+      let data = try #require(buffer.floatChannelData)[0]
+      var phase = 0.0
+      var steps: [Double] = []
+      for block in 0..<200 {
+        for sample in 0..<512 {
+          let time = Double(block * 512 + sample) / rate
+          let frequency = 440 * pow(2, direction * 7.5 * time / 12)
+          phase += 2 * Double.pi * frequency / rate
+          data[sample] = Float(0.2 * sin(phase))
+        }
+        let previous = app.pitch.position
+        input.receivePCM(buffer)
+        if block > 40 { steps.append(direction * (app.pitch.position - previous)) }
+      }
+      let expected = 7.5 * 512 / rate
+      let smallest = try #require(steps.min())
+      let largest = try #require(steps.max())
+      print("PCM glide \(rate)Hz: steps=\(smallest)...\(largest), expected=\(expected)")
+      // Allow isolated estimator noise, but reject a recurring slow/fast cadence.
+      let uneven = steps.filter { $0 < expected * 0.75 || $0 > expected * 1.25 }.count
+      #expect(uneven <= steps.count / 20)
+      #expect(largest < expected * 1.5)
+    }
+  }
+
   @Test func microphoneCallbackDeliversPitchFromAudioQueue() async throws {
     let input = PitchAudioInput(source: .pcm)
     let app = AppController(pitchInput: input)
@@ -61,6 +96,7 @@ struct PitchPCMTests {
     }
   }
 
+  // Keep the 168 ms measurement budget separate from the ruler animation tests.
   @Test func everySemitoneAndDetuningUpdateWithinTarget() throws {
     var worstLatency = 0.0
     var worstError = 0.0
@@ -86,18 +122,18 @@ struct PitchPCMTests {
           worstProcessing = max(worstProcessing, processing)
           let error = abs(1200 * log2(max(app.pitch.frequency, 1) / frequency))
           if !app.pitch.isFaded, error <= 5, first == nil {
-            first = Double(frame) / rate + processing + 0.032
+            first = Double(frame) / rate + processing
           }
           if Double(frame) / rate >= 0.25 { worstError = max(worstError, error) }
         }
-        #expect(first != nil && first! <= 0.2, "MIDI \(midi) at \(rate): \(first ?? -1)")
+        #expect(first != nil && first! <= 0.168, "MIDI \(midi) at \(rate): \(first ?? -1)")
         #expect(abs(1200 * log2(max(app.pitch.frequency, 1) / frequency)) <= 5)
         worstLatency = max(worstLatency, first ?? 1)
       }
       app.setActive(false)
     }
     print(
-      "Sweep: worst update incl. processing + 32ms animation=\(worstLatency)s, error=\(worstError)c, callback=\(worstProcessing)s"
+      "Sweep: worst measurement update incl. processing=\(worstLatency)s, error=\(worstError)c, callback=\(worstProcessing)s"
     )
   }
 
@@ -117,11 +153,11 @@ struct PitchPCMTests {
           let cost = ProcessInfo.processInfo.systemUptime - began
           let error = abs(1200 * log2(max(app.pitch.frequency, 1) / frequency))
           if !app.pitch.isFaded, error <= 5, first == nil {
-            first = Double(frame + 512) / rate + cost + 0.032
+            first = Double(frame + 512) / rate + cost
           }
         }
         print("Harmonics \(rate)Hz \(frequency)Hz first=\(first ?? -1)")
-        #expect(first != nil && first! <= 0.2)
+        #expect(first != nil && first! <= 0.168)
         #expect(abs(1200 * log2(max(app.pitch.frequency, 1) / frequency)) <= 5)
       }
     }

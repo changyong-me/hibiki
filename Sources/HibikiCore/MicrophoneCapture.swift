@@ -7,10 +7,10 @@ protocol MicrophoneCapture: AnyObject, Sendable {
   func stop()
 }
 
-/// The audio work queue exclusively owns the engine and its tap.
+/// The audio work queue exclusively owns the engine and its sink.
 final class SystemMicrophoneCapture: MicrophoneCapture, @unchecked Sendable {
   private var engine: AVAudioEngine?
-  private var hasTap = false
+  private var stream: MicrophonePCMStream?
 
   var permission: MicrophonePermission {
     #if os(iOS)
@@ -29,21 +29,31 @@ final class SystemMicrophoneCapture: MicrophoneCapture, @unchecked Sendable {
     self.engine = engine
     let input = engine.inputNode
     let format = input.outputFormat(forBus: 0)
-    guard format.sampleRate > 0, format.channelCount > 0 else {
+    guard format.sampleRate > 0, format.channelCount > 0,
+      format.commonFormat == .pcmFormatFloat32, !format.isInterleaved
+    else {
       throw CocoaError(.fileReadUnknown)
     }
-    input.installTap(onBus: 0, bufferSize: 512, format: format, block: tap)
-    hasTap = true
+    let stream = try MicrophonePCMStream(sampleRate: format.sampleRate, deliver: tap)
+    self.stream = stream
+    // Audio taps batch at least 100 ms. The sink receives each hardware I/O cycle.
+    let sink = AVAudioSinkNode { _, frames, buffers in
+      if buffers.pointee.mNumberBuffers > 0, let data = buffers.pointee.mBuffers.mData {
+        stream.samples.push(data.assumingMemoryBound(to: Float.self), count: Int(frames))
+      }
+      return noErr
+    }
+    engine.attach(sink)
+    engine.connect(input, to: sink, format: format)
     engine.prepare()
     try engine.start()
+    stream.start()
   }
 
   func stop() {
-    if let engine {
-      if hasTap { engine.inputNode.removeTap(onBus: 0) }
-      engine.stop()
-    }
-    hasTap = false
+    engine?.stop()
+    stream?.stop()
+    stream = nil
     engine = nil
   }
 }

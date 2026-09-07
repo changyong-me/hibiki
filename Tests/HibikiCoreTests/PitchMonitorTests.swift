@@ -4,6 +4,22 @@ import Testing
 
 @MainActor
 struct PitchMonitorTests {
+  @Test func steadyGlideDoesNotAlternateBetweenSlowAndFastSteps() {
+    let input = TestPitchInput()
+    let app = AppController(pitchInput: input)
+    app.setActive(true)
+    var steps: [Double] = []
+    for index in 0..<100 {
+      let previous = app.pitch.position
+      input.send(frequency: 440 * pow(2, Double(index) * 0.08 / 12), amplitude: 0.1)
+      if index > 20 { steps.append(app.pitch.position - previous) }
+    }
+    let smallest = steps.min() ?? 0
+    let largest = steps.max() ?? 0
+    print("Glide steps: min=\(smallest), max=\(largest) semitones")
+    #expect(smallest > 0.07 && largest < 0.09)
+  }
+
   @Test func smallWobblesAreSmoothedAndNewNotesUpdateImmediately() {
     let input = TestPitchInput()
     let app = AppController(pitchInput: input)
