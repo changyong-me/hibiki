@@ -6,11 +6,7 @@ import SwiftUI
 @Observable
 final class AppSession {
   let controller: AppController
-  private var observers: [NSObjectProtocol] = []
-
-  isolated deinit {
-    for observer in observers { NotificationCenter.default.removeObserver(observer) }
-  }
+  private var audioEvents: AudioSessionEvents?
 
   init() {
     let piano = try? PianoAudioOutput()
@@ -25,36 +21,7 @@ final class AppSession {
     #endif
     controller = AppController(
       pitchInput: PitchAudioInput(), keyboardOutput: piano, metronomeOutput: metronome)
-    let center = NotificationCenter.default
-    observers.append(
-      center.addObserver(
-        forName: AVAudioSession.interruptionNotification, object: nil, queue: .main
-      ) { [weak controller] notification in
-        let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
-        let ended = raw == AVAudioSession.InterruptionType.ended.rawValue
-        Task { @MainActor in
-          if ended {
-            controller?.interruptionEnded(shouldResume: true)
-          } else {
-            controller?.interruptionBegan()
-          }
-        }
-      })
-    observers.append(
-      center.addObserver(
-        forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main
-      ) { [weak controller] notification in
-        let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
-        // Changing our own category is not an external device change.
-        guard reason != AVAudioSession.RouteChangeReason.categoryChange.rawValue else { return }
-        Task { @MainActor in controller?.audioRouteChanged() }
-      })
-    observers.append(
-      center.addObserver(
-        forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main
-      ) { [weak controller] _ in
-        Task { @MainActor in controller?.audioRouteChanged() }
-      })
+    audioEvents = AudioSessionEvents(controller: controller)
   }
 }
 
