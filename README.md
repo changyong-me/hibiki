@@ -1,0 +1,56 @@
+# Hibiki
+
+오프라인 아이폰 연습 앱입니다. 현재 앱 골격은 피치 모니터 → 건반 → 메트로놈 탭을
+제공합니다. 측정과 재생은 후속 기능에서 구현합니다.
+
+## 실행
+
+1. Xcode 26.6 (17F113)을 설치하고 `Hibiki.xcodeproj`를 엽니다.
+2. `Hibiki` 스킴과 iOS 26 이상 아이폰 시뮬레이터를 선택합니다.
+3. Run(⌘R)을 실행합니다.
+
+개인 아이폰에 설치하려면 Xcode Settings → Accounts에 Apple 계정을 추가합니다.
+`Hibiki` 타깃의 Signing & Capabilities에서 개인 Team을 선택하고, 필요한 경우
+Bundle Identifier를 고유한 값으로 변경합니다. 자동 서명을 유지합니다.
+아이폰을 Mac과 연결하고 기기를 신뢰한 뒤 Developer Mode를 켭니다.
+실행 대상을 해당 아이폰으로 선택하여 Run을 실행합니다. 저장소에 개인 Team이나
+인증서를 넣지 않습니다. 실제 아이폰 설치와 오디오 실험은 아직 수행하지 않았습니다.
+
+앱 실행과 탭 전환에는 인터넷 연결이 필요하지 않습니다. 개발 도구의 최초 설치에는
+네트워크가 필요합니다. 앱은 선택한 탭을 메모리에 유지하며, 완전히 종료하면
+피치 모니터로 초기화합니다.
+
+## 검사
+
+도구 버전은 `scripts/tool-versions.env`에 고정되어 있습니다.
+Xcode 26.6에 포함된 Swift 6.3.3과 swift-format 6.3.0을 사용합니다.
+SwiftLint 0.65.1 배포 파일은 SHA-256을 확인한 뒤 저장소의 `.tools`에 설치합니다.
+
+```sh
+scripts/bootstrap-tools.sh
+scripts/check.sh
+```
+
+`check.sh`는 버전 확인, 포맷, 린트, SwiftPM 빌드 및 전체 테스트,
+시뮬레이터 빌드, iOS Swift Testing 및 UI 테스트를 실행합니다.
+기본 테스트 장치는 iPhone 17 Pro / iOS 26.5입니다. 다른 설치된 장치는 다음과 같이
+지정할 수 있습니다.
+
+```sh
+HIBIKI_TEST_DESTINATION='platform=iOS Simulator,id=SIMULATOR-UUID' scripts/check.sh
+```
+
+작업 중에는 `swift build`와 `swift test --filter AppControllerTests`로 공개 제어 경계를
+빠르게 검사합니다. GitHub Actions의 PR 검사도 같은 스크립트를 사용합니다.
+포맷을 적용하려면 다음 명령을 실행합니다.
+
+```sh
+xcrun swift-format format --in-place --recursive Package.swift App Sources Tests UITests
+```
+
+Xcode 프로젝트는 저장소에 직접 포함되어 있습니다. 별도 생성 도구가 필요하지 않습니다.
+SwiftPM은 로컬 `HibikiCore`를 연결합니다. 현재 외부 패키지는 없으며, SwiftPM은
+로컬 패키지만 있을 때 `Package.resolved`를 생성하지 않습니다. 외부 패키지를 도입하면
+최초 해결 결과의 잠금 파일도 커밋합니다.
+
+[제어 계층 연결 방법](docs/app-control.md)과 [도구 라이선스](licenses/README.md)를 참조합니다.

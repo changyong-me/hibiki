@@ -1,0 +1,24 @@
+included:
+  - App
+  - Sources
+  - Tests
+  - UITests
+opt_in_rules:
+  - weak_delegate
+# swift-format owns whitespace, layout, wrapping, and punctuation.
+disabled_rules:
+  - closure_parameter_position
+  - colon
+  - comma
+  - control_statement
+  - implicit_getter
+  - opening_brace
+  - return_arrow_whitespace
+  - statement_position
+  - switch_case_alignment
+  - trailing_comma
+  - trailing_newline
+  - trailing_semicolon
+  - trailing_whitespace
+  - vertical_whitespace
+  - line_length

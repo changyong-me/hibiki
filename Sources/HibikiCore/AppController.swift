@@ -1,0 +1,79 @@
+import Foundation
+import Observation
+
+public enum Tool: String, CaseIterable, Sendable {
+  case pitchMonitor
+  case keyboard
+  case metronome
+}
+
+/// Events cross the app boundary. Each tool owns its audio start/stop policy.
+public enum ToolEvent: Sendable {
+  case selectionChanged(isSelected: Bool)
+  case activityChanged(isActive: Bool)
+  case interruptionBegan
+  case interruptionEnded(shouldResume: Bool)
+  case audioRouteChanged
+}
+
+@MainActor
+public protocol ToolController: AnyObject {
+  func receive(_ event: ToolEvent, at time: TimeInterval)
+}
+
+@MainActor
+@Observable
+public final class AppController {
+  public private(set) var selectedTool: Tool = .pitchMonitor
+  public private(set) var isActive = false
+
+  @ObservationIgnored private let tools: [Tool: any ToolController]
+  @ObservationIgnored private let now: () -> TimeInterval
+
+  /// Inject audio-backed tools and a monotonic clock at the composition root.
+  public init(
+    tools: [Tool: any ToolController] = [:],
+    now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+  ) {
+    self.tools = tools
+    self.now = now
+    let time = now()
+    for (tool, controller) in tools {
+      controller.receive(.activityChanged(isActive: false), at: time)
+      controller.receive(.selectionChanged(isSelected: tool == selectedTool), at: time)
+    }
+  }
+
+  public func select(_ tool: Tool) {
+    guard tool != selectedTool else { return }
+    let time = now()
+    tools[selectedTool]?.receive(.selectionChanged(isSelected: false), at: time)
+    selectedTool = tool
+    tools[tool]?.receive(.selectionChanged(isSelected: true), at: time)
+  }
+
+  public func setActive(_ active: Bool) {
+    guard active != isActive else { return }
+    isActive = active
+    broadcast(.activityChanged(isActive: active))
+  }
+
+  public func interruptionBegan() {
+    broadcast(.interruptionBegan)
+  }
+
+  public func interruptionEnded(shouldResume: Bool) {
+    broadcast(.interruptionEnded(shouldResume: shouldResume))
+  }
+
+  public func audioRouteChanged() {
+    broadcast(.audioRouteChanged)
+  }
+
+  private func broadcast(_ event: ToolEvent) {
+    let time = now()
+    for controller in tools.values {
+      controller.receive(event, at: time)
+    }
+  }
+}
