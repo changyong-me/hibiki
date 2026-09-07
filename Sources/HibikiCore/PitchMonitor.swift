@@ -76,12 +76,12 @@ public final class PitchMonitor: ToolController {
   }
 
   public func refresh() {
-    if let invalidSince, now() - invalidSince >= 0.5 {
+    if let invalidSince, now() - invalidSince >= 1.0 {
       noteName = "—"
       isFaded = true
     }
     // A missing callback is also a loss of input.
-    if invalidSince == nil, let lastValid, now() - lastValid >= 0.5 {
+    if invalidSince == nil, let lastValid, now() - lastValid >= 1.0 {
       noteName = "—"
       isFaded = true
     }

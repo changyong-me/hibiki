@@ -16,7 +16,7 @@ struct PitchMonitorTests {
     #expect(abs(app.pitch.cents) < 1)
   }
 
-  @Test func silenceHoldsHalfASecondAndValidInputReturnsImmediately() {
+  @Test func silenceHoldsOneSecondAndValidInputReturnsImmediately() {
     var time = 0.0
     let input = TestPitchInput()
     let app = AppController(pitchInput: input, now: { time })
@@ -25,10 +25,10 @@ struct PitchMonitorTests {
     time = 0.1
     input.send(frequency: 440, amplitude: 0)
     let position = app.pitch.position
-    time = 0.599
+    time = 1.099
     app.advanceTime()
     #expect(app.pitch.noteName == "A4")
-    time = 0.6
+    time = 1.1
     app.advanceTime()
     #expect(app.pitch.noteName == "—")
     #expect(app.pitch.isFaded)
@@ -36,9 +36,9 @@ struct PitchMonitorTests {
     input.send(frequency: 659.255, amplitude: 0.1)
     #expect(app.pitch.noteName == "E5")
     #expect(!app.pitch.isFaded)
-    time = 1
+    time = 1.5
     input.send(frequency: 0, amplitude: 0.1)
-    time = 1.2
+    time = 1.7
     input.send(frequency: 440, amplitude: 0.1)
     #expect(app.pitch.noteName == "A4")
   }
@@ -90,7 +90,7 @@ struct PitchMonitorTests {
     input.send(frequency: 440, amplitude: 0.1)
     time = 0.1
     input.handler?(PitchSample(frequency: 880, amplitude: 0.2, confidence: 0.1))
-    time = 0.59
+    time = 1.09
     app.advanceTime()
     #expect(app.pitch.noteName == "A4")
     input.send(frequency: 659.255, amplitude: 0.1)
