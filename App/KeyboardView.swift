@@ -1,6 +1,5 @@
 import HibikiCore
 import SwiftUI
-import UIKit
 import UIKit.UIGestureRecognizerSubclass
 
 struct KeyboardView: View {

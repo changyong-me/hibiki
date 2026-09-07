@@ -166,8 +166,8 @@ final class NavigationTests: XCTestCase {
     let tabs = app.tabBars.buttons
     XCTAssertEqual(tabs.count, 3)
     XCTAssertEqual(tabs.element(boundBy: 0).label, "튜너")
-    XCTAssertEqual(tabs.element(boundBy: 1).label, "메트로놈")
-    XCTAssertEqual(tabs.element(boundBy: 2).label, "건반")
+    XCTAssertEqual(tabs.element(boundBy: 1).label, "건반")
+    XCTAssertEqual(tabs.element(boundBy: 2).label, "메트로놈")
 
     tabs["건반"].tap()
     XCTAssertTrue(app.scrollViews["keyboard.keys"].exists)
