@@ -2,6 +2,42 @@ import XCTest
 
 final class NavigationTests: XCTestCase {
   @MainActor
+  func testKeyboardRangeAndSessionPosition() {
+    let app = XCUIApplication()
+    app.launchEnvironment["HIBIKI_PITCH_FIXTURE"] = "denied"
+    app.launch()
+    app.tabBars.buttons["건반"].tap()
+    let middle = app.buttons["keyboard.key.66"]
+    XCTAssertTrue(middle.waitForExistence(timeout: 5))
+    XCTAssertTrue(app.staticTexts["2옥"].exists)
+    let scroll = app.sliders["keyboard.scroll"]
+    XCTAssertEqual(scroll.value as? String, "50%")
+    scroll.adjust(toNormalizedSliderPosition: 0)
+    XCTAssertTrue(app.buttons["keyboard.key.36"].waitForExistence(timeout: 5))
+    app.buttons["keyboard.key.36"].press(forDuration: 0.2)
+    XCTAssertEqual(app.staticTexts["keyboard.notes"].label, "—")
+    XCTAssertFalse(app.staticTexts["keyboard.error"].exists)
+    let position = scroll.value as? String
+    app.buttons["keyboard.key.40"].swipeLeft()
+    XCTAssertEqual(scroll.value as? String, position)
+    scroll.adjust(toNormalizedSliderPosition: 1)
+    XCTAssertTrue(app.buttons["keyboard.key.95"].waitForExistence(timeout: 5))
+    app.buttons["keyboard.key.95"].tap()
+    XCTAssertFalse(app.staticTexts["keyboard.error"].exists)
+    let end = scroll.value as? String
+    app.tabBars.buttons["피치 모니터"].tap()
+    app.tabBars.buttons["건반"].tap()
+    XCTAssertEqual(scroll.value as? String, end)
+    XCUIDevice.shared.press(.home)
+    app.activate()
+    XCTAssertEqual(scroll.value as? String, end)
+    app.terminate()
+    app.launch()
+    app.tabBars.buttons["건반"].tap()
+    XCTAssertEqual(scroll.value as? String, "50%")
+  }
+
+  @MainActor
   func testPitchInputAndPermissionGuidance() {
     let app = XCUIApplication()
     app.launchEnvironment["HIBIKI_PITCH_FIXTURE"] = "tone"

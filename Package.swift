@@ -16,7 +16,8 @@ let package = Package(
       dependencies: [
         .product(name: "AudioKit", package: "AudioKit"),
         .product(name: "SoundpipeAudioKit", package: "SoundpipeAudioKit"),
-      ]),
+      ],
+      resources: [.process("Resources")]),
     .testTarget(name: "HibikiCoreTests", dependencies: ["HibikiCore"]),
   ],
   swiftLanguageModes: [.v6]

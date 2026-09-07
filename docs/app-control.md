@@ -36,3 +36,16 @@ SwiftUI는 이 객체의 Observation 상태를 읽고 `select`와 `setActive`를
 비공개 상태는 테스트 계약으로 사용하지 않습니다. `advanceTime`은 주입한 시간에 따라 무음 표시를 갱신합니다. 피치 테스트는 PCM 입력,
 표시 상태, 권한과 수명주기를 이 경계에서 검증합니다. UI 테스트는 앱 실행·탭 순서·
 전환·복귀·완전 종료 후 초기화 및 피치 표시·권한 안내를 검증합니다.
+
+## 건반
+
+`keyboardOutput`에 사전 로드한 `PianoAudioOutput`을 주입합니다. `pressKey(_:touch:)`와
+`releaseKey(touch:)`는 손가락별 고유 식별자를 받습니다. 동일 음을 여러 손가락이 누르면
+마지막 해제까지 발음을 유지합니다. `keyboard.keys`, `pressedNotes`, `errorMessage`,
+`scrollPosition`을 화면에서 읽고 `scrollKeyboard(to:)`로 별도 스크롤바 위치를 바꿉니다.
+누름은 선택·활성 상태이며 중단 중이 아닐 때만 받습니다. 모든 중단 사건은 발음과
+눌림을 정리합니다. 복귀는 기존 음을 다시 누르지 않습니다.
+
+출력 어댑터의 `offline: true`와 `render(seconds:)`는 같은 AVAudioUnitSampler와 번들
+SF2의 외부 PCM 출력을 제공합니다. 테스트의 사용자 조작은 AppController를 통과합니다.
+UIKit 화면은 터치 시작과 종료만 전달하며 이동을 스크롤로 바꾸지 않습니다.

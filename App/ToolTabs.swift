@@ -11,7 +11,7 @@ struct ToolTabs: View {
         PitchMonitorView(pitch: controller.pitch)
       }
       Tab("건반", systemImage: "pianokeys", value: Tool.keyboard) {
-        ToolPlaceholder(title: "건반", symbol: "pianokeys", identifier: "keyboard")
+        KeyboardView(controller: controller)
       }
       Tab("메트로놈", systemImage: "metronome", value: Tool.metronome) {
         ToolPlaceholder(title: "메트로놈", symbol: "metronome", identifier: "metronome")

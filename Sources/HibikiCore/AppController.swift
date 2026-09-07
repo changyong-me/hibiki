@@ -27,6 +27,7 @@ public final class AppController {
   public private(set) var selectedTool: Tool = .pitchMonitor
   public private(set) var isActive = false
   public let pitch: PitchMonitor
+  public let keyboard: Keyboard
 
   @ObservationIgnored private let tools: [Tool: any ToolController]
   @ObservationIgnored private let now: () -> TimeInterval
@@ -35,10 +36,13 @@ public final class AppController {
   public init(
     tools: [Tool: any ToolController] = [:],
     pitchInput: (any PitchInput)? = nil,
+    keyboardOutput: PianoAudioOutput? = nil,
     now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
   ) {
     pitch = tools[.pitchMonitor] as? PitchMonitor ?? PitchMonitor(input: pitchInput, now: now)
+    keyboard = tools[.keyboard] as? Keyboard ?? Keyboard(output: keyboardOutput)
     var connectedTools = tools
+    if connectedTools[.keyboard] == nil { connectedTools[.keyboard] = keyboard }
     if connectedTools[.pitchMonitor] == nil { connectedTools[.pitchMonitor] = pitch }
     self.tools = connectedTools
     self.now = now
@@ -74,6 +78,12 @@ public final class AppController {
   public func audioRouteChanged() {
     broadcast(.audioRouteChanged)
   }
+
+  public func pressKey(_ midi: Int, touch: Int) { keyboard.press(midi, touch: touch) }
+
+  public func releaseKey(touch: Int) { keyboard.release(touch: touch) }
+
+  public func scrollKeyboard(to position: Double) { keyboard.scroll(to: position) }
 
   public func advanceTime() { pitch.refresh() }
 
