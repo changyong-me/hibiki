@@ -15,8 +15,6 @@ public enum Meter: String, CaseIterable, Sendable {
     case .sixEight: 6
     }
   }
-  var beats: Int { self == .sixEight ? 2 : positions }
-  var subdivisions: Int { self == .sixEight ? 3 : 1 }
 }
 
 @MainActor

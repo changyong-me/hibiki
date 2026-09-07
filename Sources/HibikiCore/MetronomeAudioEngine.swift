@@ -42,10 +42,7 @@ final class MetronomeAudioEngine: @unchecked Sendable {
 
   var position: Int? {
     guard running, let beat = beats.last(where: { $0.frame <= frame }) else { return nil }
-    let subdivision = min(
-      meter.subdivisions - 1,
-      Int((frame - beat.frame) * Int64(meter.subdivisions) / beat.period))
-    return beat.index * meter.subdivisions + subdivision
+    return beat.index
   }
 
   func prepare() throws {
@@ -112,7 +109,7 @@ final class MetronomeAudioEngine: @unchecked Sendable {
     let horizon = current + Int64(rate * 3)
     while let last = beats.last, last.frame + last.period <= horizon + Int64(rate / 2) {
       beats.append(
-        Beat(frame: last.frame + last.period, index: (last.index + 1) % meter.beats, period: period)
+        Beat(frame: last.frame + last.period, index: (last.index + 1) % meter.positions, period: period)
       )
     }
     while queuedUntil < horizon {

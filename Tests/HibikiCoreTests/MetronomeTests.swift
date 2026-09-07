@@ -29,9 +29,9 @@ struct MetronomeTests {
     app.setMetronomeMeter(meter)
     app.startMetronome()
     #expect(app.metronome.position == 0)
-    let audio = try output.render(seconds: 2.1)
-    #expect(onsets(audio) == [1, 24001, 48001, 72001, 96001])
-    let cycle = meter == .sixEight ? 2 : meter.positions
+    let audio = try output.render(seconds: 3.1)
+    #expect(onsets(audio) == [1, 24001, 48001, 72001, 96001, 120001, 144001])
+    let cycle = meter.positions
     #expect(crossings(Array(audio[0..<960])) > crossings(Array(audio[24000..<24960])))
     #expect(
       crossings(Array(audio[cycle * 24000..<cycle * 24000 + 960]))
@@ -39,12 +39,11 @@ struct MetronomeTests {
     app.stopMetronome()
     #expect(app.metronome.position == nil)
     #expect(try output.render(seconds: 2).allSatisfy { abs($0) < 0.00001 })
-    app.setMetronomeMeter(.sixEight)
     app.startMetronome()
-    for position in 0..<6 {
+    for position in 0..<meter.positions {
       app.advanceTime()
       #expect(app.metronome.position == position)
-      _ = try output.render(seconds: 1.0 / 6)
+      #expect(onsets(try output.render(seconds: 0.5)) == [1])
     }
     app.advanceTime()
     #expect(app.metronome.position == 0)
