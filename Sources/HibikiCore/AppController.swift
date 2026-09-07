@@ -26,6 +26,7 @@ public protocol ToolController: AnyObject {
 public final class AppController {
   public private(set) var selectedTool: Tool = .pitchMonitor
   public private(set) var isActive = false
+  public let pitch: PitchMonitor
 
   @ObservationIgnored private let tools: [Tool: any ToolController]
   @ObservationIgnored private let now: () -> TimeInterval
@@ -33,12 +34,16 @@ public final class AppController {
   /// Inject audio-backed tools and a monotonic clock at the composition root.
   public init(
     tools: [Tool: any ToolController] = [:],
+    pitchInput: (any PitchInput)? = nil,
     now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
   ) {
-    self.tools = tools
+    pitch = PitchMonitor(input: pitchInput, now: now)
+    var connectedTools = tools
+    if connectedTools[.pitchMonitor] == nil { connectedTools[.pitchMonitor] = pitch }
+    self.tools = connectedTools
     self.now = now
     let time = now()
-    for (tool, controller) in tools {
+    for (tool, controller) in connectedTools {
       controller.receive(.activityChanged(isActive: false), at: time)
       controller.receive(.selectionChanged(isSelected: tool == selectedTool), at: time)
     }
@@ -69,6 +74,8 @@ public final class AppController {
   public func audioRouteChanged() {
     broadcast(.audioRouteChanged)
   }
+
+  public func advanceTime() { pitch.refresh() }
 
   private func broadcast(_ event: ToolEvent) {
     let time = now()

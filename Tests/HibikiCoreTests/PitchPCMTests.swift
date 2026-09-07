@@ -1,0 +1,157 @@
+import AVFoundation
+import Foundation
+import HibikiCore
+import Testing
+
+@MainActor
+@Suite(.serialized)
+struct PitchPCMTests {
+  @Test func knownPCMReachesDisplayAcrossRange() throws {
+    for rate in [44_100.0, 48_000.0] {
+      for (frequency, name) in [
+        (30.8677, "B0"), (41.2034, "E1"), (110.0, "A2"),
+        (440.0, "A4"), (659.2551, "E5"), (2093.0045, "C7"),
+      ] {
+        let input = PitchAudioInput(source: .pcm)
+        var time = 0.0
+        let app = AppController(pitchInput: input, now: { time })
+        app.setActive(true)
+        var first: Double?
+        var frame = 0
+        while time < 0.5 {
+          let buffer = try tone(frequency: frequency, rate: rate, frame: frame)
+          frame += Int(buffer.frameLength)
+          time = Double(frame) / rate
+          input.receivePCM(buffer)
+          if app.pitch.noteName == name, abs(app.pitch.cents) <= 5, first == nil { first = time }
+        }
+        print("PCM \(rate)Hz \(name): first=\(first ?? -1)s cents=\(app.pitch.cents)")
+        #expect(first != nil && first! <= 0.2)
+        #expect(app.pitch.noteName == name)
+        #expect(abs(app.pitch.cents) <= 5)
+        app.setActive(false)
+      }
+    }
+  }
+
+  @Test func everySemitoneAndDetuningUpdateWithinTarget() throws {
+    var worstLatency = 0.0
+    var worstError = 0.0
+    var worstProcessing = 0.0
+    for rate in [44_100.0, 48_000.0] {
+      let input = PitchAudioInput(source: .pcm)
+      var time = 0.0
+      let app = AppController(pitchInput: input, now: { time })
+      app.setActive(true)
+      for midi in 23...96 {
+        // Alternate +20 and -20 cents. Include the exact endpoints.
+        let detuning = midi == 23 || midi == 96 ? 0.0 : (midi.isMultiple(of: 2) ? 20.0 : -20.0)
+        let frequency = 440 * pow(2, (Double(midi) - 69 + detuning / 100) / 12)
+        var first: Double?
+        var frame = 0
+        while Double(frame) / rate < 0.3 {
+          let buffer = try tone(frequency: frequency, rate: rate, frame: frame)
+          frame += Int(buffer.frameLength)
+          time += Double(buffer.frameLength) / rate
+          let began = ProcessInfo.processInfo.systemUptime
+          input.receivePCM(buffer)
+          let processing = ProcessInfo.processInfo.systemUptime - began
+          worstProcessing = max(worstProcessing, processing)
+          let error = abs(1200 * log2(max(app.pitch.frequency, 1) / frequency))
+          if !app.pitch.isFaded, error <= 5, first == nil {
+            first = Double(frame) / rate + processing + 0.016
+          }
+          if Double(frame) / rate >= 0.25 { worstError = max(worstError, error) }
+        }
+        #expect(first != nil && first! <= 0.2, "MIDI \(midi) at \(rate): \(first ?? -1)")
+        #expect(abs(1200 * log2(max(app.pitch.frequency, 1) / frequency)) <= 5)
+        worstLatency = max(worstLatency, first ?? 1)
+      }
+      app.setActive(false)
+    }
+    print(
+      "Sweep: worst update incl. processing + 16ms animation=\(worstLatency)s, error=\(worstError)c, callback=\(worstProcessing)s"
+    )
+  }
+
+  @Test func largePitchChangesAndHarmonicBassMeetTarget() throws {
+    for rate in [44_100.0, 48_000.0] {
+      let input = PitchAudioInput(source: .pcm)
+      var time = 0.0
+      let app = AppController(pitchInput: input, now: { time })
+      app.setActive(true)
+      for frequency in [440.0, 30.8677, 2093.0045, 41.2034, 55.0, 73.4162, 98.0, 659.2551] {
+        var first: Double?
+        for frame in stride(from: 0, to: Int(rate * 0.4), by: 512) {
+          let buffer = try tone(frequency: frequency, rate: rate, frame: frame, harmonics: true)
+          time += 512 / rate
+          let began = ProcessInfo.processInfo.systemUptime
+          input.receivePCM(buffer)
+          let cost = ProcessInfo.processInfo.systemUptime - began
+          let error = abs(1200 * log2(max(app.pitch.frequency, 1) / frequency))
+          if !app.pitch.isFaded, error <= 5, first == nil {
+            first = Double(frame + 512) / rate + cost + 0.016
+          }
+        }
+        print("Harmonics \(rate)Hz \(frequency)Hz first=\(first ?? -1)")
+        #expect(first != nil && first! <= 0.2)
+        #expect(abs(1200 * log2(max(app.pitch.frequency, 1) / frequency)) <= 5)
+      }
+    }
+  }
+
+  @Test func pcmNoiseAndSilenceExpireAndFormatChangesRecover() throws {
+    let input = PitchAudioInput(source: .pcm)
+    var time = 0.0
+    let app = AppController(pitchInput: input, now: { time })
+    app.setActive(true)
+    for frame in stride(from: 0, to: 16000, by: 512) {
+      time += 512 / 48000
+      input.receivePCM(try tone(frequency: 440, rate: 48000, frame: frame))
+    }
+    #expect(app.pitch.noteName == "A4")
+    let silence = try tone(frequency: 0, rate: 48000, frame: 0)
+    input.receivePCM(silence)
+    time += 0.499
+    app.advanceTime()
+    #expect(app.pitch.noteName == "A4")
+    time += 0.0011
+    app.advanceTime()
+    #expect(app.pitch.noteName == "—")
+    var random: UInt64 = 12345
+    for frame in stride(from: 0, to: 48000, by: 512) {
+      let noise = try tone(frequency: 0, rate: 48000, frame: frame)
+      let data = try #require(noise.floatChannelData)
+      for index in 0..<512 {
+        random = random &* 6_364_136_223_846_793_005 &+ 1
+        data[0][index] = Float(Double(random >> 32) / Double(UInt32.max) - 0.5)
+      }
+      time += 512 / 48000
+      input.receivePCM(noise)
+    }
+    #expect(app.pitch.noteName == "—")
+    app.audioRouteChanged()
+    for frame in stride(from: 0, to: 16000, by: 512) {
+      time += 512 / 44100
+      input.receivePCM(try tone(frequency: 659.2551, rate: 44100, frame: frame))
+    }
+    #expect(app.pitch.noteName == "E5")
+    #expect(abs(app.pitch.cents) <= 5)
+    #expect(input.sampleRate == 44100)
+  }
+
+  private func tone(frequency: Double, rate: Double, frame: Int, harmonics: Bool = false) throws
+    -> AVAudioPCMBuffer
+  {
+    let format = try #require(AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1))
+    let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 512))
+    buffer.frameLength = 512
+    let data = try #require(buffer.floatChannelData)
+    for index in 0..<512 {
+      let phase = 2 * Double.pi * frequency * Double(frame + index) / rate
+      let harmonic = harmonics ? 0.1 * sin(2 * phase) + 0.05 * sin(3 * phase) : 0
+      data[0][index] = Float(0.2 * sin(phase) + harmonic)
+    }
+    return buffer
+  }
+}

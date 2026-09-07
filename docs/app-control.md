@@ -8,7 +8,8 @@ SwiftUI는 이 객체의 Observation 상태를 읽고 `select`와 `setActive`를
 
 각 기능은 `ToolController`를 구현합니다. 앱 구성 지점인 `HibikiApp`에서 구현 객체를
 만들고 `AppController(tools: [.pitchMonitor: pitch, .keyboard: keyboard, .metronome: metronome])`에
-주입합니다. 구현된 도구만 등록할 수 있습니다. 현재 등록된 오디오 도구는 없습니다.
+주입합니다. 구현된 도구만 등록할 수 있습니다. 피치 모니터는 `pitchInput`에 입력
+어댑터를 전달하면 기본 등록됩니다. `AppController.pitch`에서 표시 상태를 읽습니다.
 
 제어 계층은 다음 사건을 도구로 전달합니다.
 
@@ -16,8 +17,8 @@ SwiftUI는 이 객체의 Observation 상태를 읽고 `select`와 `setActive`를
 - 탭 선택: 이전 도구 선택 해제와 새 도구 선택. 같은 탭 재선택은 무시합니다.
 - 앱 활성 변경: 모든 도구에 활성 여부 전달. SwiftUI의 scenePhase에 연결되어 있습니다.
 - `interruptionBegan`, `interruptionEnded(shouldResume:)`, `audioRouteChanged`: 모든 도구에
-  외부 사건 전달. 실제 AVAudioSession 알림 연결과 시작·정지·복귀 정책은 오디오 기능에서
-  구현합니다. 중단 종료 전달 자체는 재생을 시작하지 않습니다.
+  외부 사건 전달. AppSession이 AVAudioSession 알림을 연결합니다. 피치 모니터는
+  활성·선택·권한·중단 상태에 따라 자동 재개합니다.
 
 도구는 선택 여부·활성 여부를 보관하고 각 기능의 정책에 따라 오디오를 제어합니다.
 화면은 오디오 엔진을 직접 소유하거나 호출하지 않습니다. 앱 제어 객체는 MainActor에서
@@ -32,5 +33,6 @@ SwiftUI는 이 객체의 Observation 상태를 읽고 `select`와 `setActive`를
 후속 기능은 이 제어 계층에 사용자 조작 및 입력 전달용 공개 메서드와 표시 상태를
 추가합니다. 테스트에서는 입력 오디오 어댑터와 시간을 주입하고 이 공개 메서드로
 조작합니다. 표시 상태와 외부 출력 오디오를 검증합니다. 도구의 내부 호출 순서나
-비공개 상태는 테스트 계약으로 사용하지 않습니다. 현재 Swift Testing은 탭 상태·초기화만,
-UI 테스트는 앱 실행·탭 순서·전환·복귀·완전 종료 후 초기화만 검증합니다.
+비공개 상태는 테스트 계약으로 사용하지 않습니다. `advanceTime`은 주입한 시간에 따라 무음 표시를 갱신합니다. 피치 테스트는 PCM 입력,
+표시 상태, 권한과 수명주기를 이 경계에서 검증합니다. UI 테스트는 앱 실행·탭 순서·
+전환·복귀·완전 종료 후 초기화 및 피치 표시·권한 안내를 검증합니다.

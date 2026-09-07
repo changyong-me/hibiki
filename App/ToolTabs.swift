@@ -8,7 +8,7 @@ struct ToolTabs: View {
   var body: some View {
     TabView(selection: Binding(get: { controller.selectedTool }, set: { controller.select($0) })) {
       Tab("피치 모니터", systemImage: "waveform", value: Tool.pitchMonitor) {
-        ToolPlaceholder(title: "피치 모니터", symbol: "waveform", identifier: "pitchMonitor")
+        PitchMonitorView(pitch: controller.pitch)
       }
       Tab("건반", systemImage: "pianokeys", value: Tool.keyboard) {
         ToolPlaceholder(title: "건반", symbol: "pianokeys", identifier: "keyboard")
@@ -18,6 +18,12 @@ struct ToolTabs: View {
       }
     }
     .tint(.primary)
+    .task {
+      while !Task.isCancelled {
+        try? await Task.sleep(for: .milliseconds(20))
+        controller.advanceTime()
+      }
+    }
     .onChange(of: scenePhase, initial: true) { _, phase in
       controller.setActive(phase == .active)
     }

@@ -1,7 +1,8 @@
 # Hibiki
 
-오프라인 아이폰 연습 앱입니다. 현재 앱 골격은 피치 모니터 → 건반 → 메트로놈 탭을
-제공합니다. 측정과 재생은 후속 기능에서 구현합니다.
+오프라인 아이폰 연습 앱입니다. 피치 모니터 → 건반 → 메트로놈 탭을 제공합니다.
+피치 모니터는 내장 마이크로 단일음의 음 이름·주파수·센트와 이동식 눈금을 표시합니다.
+건반과 메트로놈 재생은 후속 기능에서 구현합니다.
 
 ## 실행
 
@@ -49,8 +50,9 @@ xcrun swift-format format --in-place --recursive Package.swift App Sources Tests
 ```
 
 Xcode 프로젝트는 저장소에 직접 포함되어 있습니다. 별도 생성 도구가 필요하지 않습니다.
-SwiftPM은 로컬 `HibikiCore`를 연결합니다. 현재 외부 패키지는 없으며, SwiftPM은
-로컬 패키지만 있을 때 `Package.resolved`를 생성하지 않습니다. 외부 패키지를 도입하면
-최초 해결 결과의 잠금 파일도 커밋합니다.
+SwiftPM은 로컬 `HibikiCore`와 AudioKit 5.7.2, SoundpipeAudioKit 5.7.4,
+AudioKitEX 5.7.0을 연결합니다. 전이 의존성을 포함한 최초 해결 버전은
+저장소 루트와 Xcode의 `Package.resolved`에 고정되어 있습니다.
+피치 입력의 자동 측정 결과와 실기기 확인 범위는 [검증 기록](docs/verification/pitch-monitor.md)에 있습니다.
 
 [제어 계층 연결 방법](docs/app-control.md)과 [도구 라이선스](licenses/README.md)를 참조합니다.

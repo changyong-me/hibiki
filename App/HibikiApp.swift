@@ -3,11 +3,11 @@ import SwiftUI
 
 @main
 struct HibikiApp: App {
-  @State private var controller = AppController()
+  @State private var session = AppSession()
 
   var body: some Scene {
     WindowGroup {
-      ToolTabs(controller: controller)
+      ToolTabs(controller: session.controller)
     }
   }
 }
