@@ -27,8 +27,6 @@ struct PitchMonitorView: View {
     VStack(spacing: 24) {
       PitchRuler(position: pitch.position)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.032), value: pitch.position)
-        .accessibilityLabel("음높이 눈금")
-        .accessibilityValue(pitch.neighboringNotes.joined(separator: ", "))
       VStack {
         Text(pitch.noteName)
           .font(.largeTitle.weight(.medium).scaled(by: 1.5))
@@ -52,46 +50,46 @@ struct PitchMonitorView: View {
 
 private struct PitchRuler: View, @MainActor Animatable {
   var position: Double
+  @ScaledMetric(relativeTo: .footnote) private var noteSpacing: CGFloat = 64
+  @State private var width: CGFloat = 0
+
   var animatableData: Double {
     get { position }
     set { position = newValue }
   }
 
   var body: some View {
-    let center = Int(position.rounded())
+    let halfSpan = Double(width / (2 * noteSpacing))
+    let firstNote = Int(floor(position - halfSpan)) - 1
+    let lastNote = Int(ceil(position + halfSpan)) + 1
     VStack(spacing: 8) {
-      DownwardTriangle()
-        .fill(.primary)
-        .frame(width: 16, height: 10)
-      VStack(spacing: 22) {
+      VStack(spacing: 12) {
+        ZStack {
+          ForEach(firstNote...lastNote, id: \.self) { midi in
+            Text(PitchMonitor.noteName(for: midi))
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+              .fixedSize()
+              .frame(maxWidth: .infinity)
+              .offset(x: (Double(midi) - position) * noteSpacing)
+          }
+        }
         GeometryReader { geometry in
-          let spacing = geometry.size.width / 5
-          ZStack(alignment: .top) {
-            ForEach((center * 5 - 12)...(center * 5 + 12), id: \.self) { tick in
+          ZStack(alignment: .bottom) {
+            ForEach((firstNote * 5)...(lastNote * 5), id: \.self) { tick in
               Rectangle()
                 .fill(.secondary)
                 .frame(
                   width: tick.isMultiple(of: 5) ? 2 : 1,
                   height: tick.isMultiple(of: 5) ? 32 : 18
                 )
-                .offset(x: (Double(tick) / 5 - position) * spacing)
+                .offset(x: (Double(tick) / 5 - position) * noteSpacing)
             }
           }
-          .frame(width: geometry.size.width, alignment: .top)
+          .frame(width: geometry.size.width, height: 32, alignment: .bottom)
         }
         .frame(height: 32)
-        ZStack {
-          ForEach((center - 2)...(center + 2), id: \.self) { midi in
-            Text(PitchMonitor.noteName(for: midi))
-              .font(.footnote)
-              .foregroundStyle(.secondary)
-              .fixedSize()
-              .frame(maxWidth: .infinity)
-              .visualEffect { content, geometry in
-                content.offset(x: (Double(midi) - position) * geometry.size.width / 5)
-              }
-          }
-        }
+
       }
       .mask(
         LinearGradient(
@@ -99,18 +97,32 @@ private struct PitchRuler: View, @MainActor Animatable {
             .init(color: .clear, location: 0), .init(color: .black, location: 0.15),
             .init(color: .black, location: 0.85), .init(color: .clear, location: 1),
           ], startPoint: .leading, endPoint: .trailing))
+      UpwardTriangle()
+        .fill(.primary)
+        .frame(width: 16, height: 10)
+    }
+    .onGeometryChange(for: CGFloat.self) { geometry in
+      geometry.size.width
+    } action: {
+      width = $0
     }
     .clipped()
     .accessibilityElement(children: .ignore)
+    .accessibilityLabel("음높이 눈금")
+    .accessibilityValue(
+      (firstNote...lastNote)
+        .filter { abs(Double($0) - position) <= halfSpan }
+        .map { PitchMonitor.noteName(for: $0) }
+        .joined(separator: ", "))
   }
 }
 
-private struct DownwardTriangle: Shape {
+private struct UpwardTriangle: Shape {
   func path(in rect: CGRect) -> Path {
     Path { path in
-      path.move(to: CGPoint(x: rect.minX, y: rect.minY))
-      path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
-      path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+      path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+      path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+      path.addLine(to: CGPoint(x: rect.midX, y: rect.minY))
       path.closeSubpath()
     }
   }

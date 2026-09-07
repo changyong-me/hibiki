@@ -44,10 +44,6 @@ public final class PitchMonitor: ToolController {
   public private(set) var isRunning = false
   public private(set) var permission: MicrophonePermission = .undetermined
   public private(set) var errorMessage: String?
-  public var neighboringNotes: [String] {
-    let center = Int(position.rounded())
-    return (-2...2).map { Self.noteName(for: center + $0) }
-  }
 
   @ObservationIgnored private let input: (any PitchInput)?
   @ObservationIgnored private let now: () -> TimeInterval

@@ -95,7 +95,6 @@ struct PitchMonitorTests {
     #expect(app.pitch.noteName == "A4")
     input.send(frequency: 659.255, amplitude: 0.1)
     #expect(app.pitch.noteName == "E5")
-    #expect(app.pitch.neighboringNotes == ["D5", "D♯5", "E5", "F5", "F♯5"])
     app.select(.keyboard)
     input.send(frequency: 440, amplitude: 0.1)
     #expect(app.pitch.noteName == "—")

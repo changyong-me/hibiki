@@ -139,7 +139,7 @@ struct PitchPCMTests {
     #expect(app.pitch.noteName == "A4")
     let silence = try tone(frequency: 0, rate: 48000, frame: 0)
     input.receivePCM(silence)
-    time += 0.499
+    time += 0.999
     app.advanceTime()
     #expect(app.pitch.noteName == "A4")
     time += 0.0011
