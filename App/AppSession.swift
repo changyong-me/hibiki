@@ -14,14 +14,17 @@ final class AppSession {
 
   init() {
     let piano = try? PianoAudioOutput()
+    let metronome = try? MetronomeAudioOutput()
     #if DEBUG
       if let fixture = ProcessInfo.processInfo.environment["HIBIKI_PITCH_FIXTURE"] {
         controller = AppController(
-          pitchInput: PreviewPitchInput(fixture: fixture), keyboardOutput: piano)
+          pitchInput: PreviewPitchInput(fixture: fixture), keyboardOutput: piano,
+          metronomeOutput: metronome)
         return
       }
     #endif
-    controller = AppController(pitchInput: PitchAudioInput(), keyboardOutput: piano)
+    controller = AppController(
+      pitchInput: PitchAudioInput(), keyboardOutput: piano, metronomeOutput: metronome)
     let center = NotificationCenter.default
     observers.append(
       center.addObserver(

@@ -49,3 +49,14 @@ SwiftUI는 이 객체의 Observation 상태를 읽고 `select`와 `setActive`를
 출력 어댑터의 `offline: true`와 `render(seconds:)`는 같은 AVAudioUnitSampler와 번들
 SF2의 외부 PCM 출력을 제공합니다. 테스트의 사용자 조작은 AppController를 통과합니다.
 UIKit 화면은 터치 시작과 종료만 전달하며 이동을 스크롤로 바꾸지 않습니다.
+
+## 메트로놈
+
+`metronomeOutput`에 `MetronomeAudioOutput`을 전달합니다. `setMetronomeBPM(_:)`은
+문자열을 검증하고 성공 여부를 반환합니다. `adjustMetronomeBPM(by:)`,
+`setMetronomeMeter(_:)`, `startMetronome()`, `stopMetronome()`을 화면에서 호출합니다.
+`metronome`의 `bpm`, `meter`, `isPlaying`, `position`, `errorMessage`를 읽습니다.
+`position`은 0부터 시작하며 정지 시 nil입니다. `advanceTime()`은 오디오 플레이어의
+샘플 클록에서 화면 위치를 갱신하고 미래 버퍼를 보충합니다. 오디오 시작과 박 계산은
+UI 타이머의 호출 간격에 의존하지 않습니다. 6/8은 클릭 두 박과 화면 위치 여섯 개입니다.
+오프라인 `render(seconds:)`는 실제 플레이어 출력과 제어된 오디오 시간을 제공합니다.

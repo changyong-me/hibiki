@@ -14,7 +14,7 @@ struct ToolTabs: View {
         KeyboardView(controller: controller)
       }
       Tab("메트로놈", systemImage: "metronome", value: Tool.metronome) {
-        ToolPlaceholder(title: "메트로놈", symbol: "metronome", identifier: "metronome")
+        MetronomeView(controller: controller)
       }
     }
     .tint(.primary)
@@ -26,24 +26,6 @@ struct ToolTabs: View {
     }
     .onChange(of: scenePhase, initial: true) { _, phase in
       controller.setActive(phase == .active)
-    }
-  }
-}
-
-private struct ToolPlaceholder: View {
-  let title: String
-  let symbol: String
-  let identifier: String
-
-  var body: some View {
-    NavigationStack {
-      ContentUnavailableView {
-        Label(title, systemImage: symbol)
-      } description: {
-        Text("이 도구는 아직 구현되지 않았습니다.")
-      }
-      .accessibilityIdentifier("screen.\(identifier)")
-      .navigationTitle(title)
     }
   }
 }

@@ -28,6 +28,7 @@ public final class AppController {
   public private(set) var isActive = false
   public let pitch: PitchMonitor
   public let keyboard: Keyboard
+  public let metronome: Metronome
 
   @ObservationIgnored private let tools: [Tool: any ToolController]
   @ObservationIgnored private let now: () -> TimeInterval
@@ -37,11 +38,14 @@ public final class AppController {
     tools: [Tool: any ToolController] = [:],
     pitchInput: (any PitchInput)? = nil,
     keyboardOutput: PianoAudioOutput? = nil,
+    metronomeOutput: MetronomeAudioOutput? = nil,
     now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
   ) {
     pitch = tools[.pitchMonitor] as? PitchMonitor ?? PitchMonitor(input: pitchInput, now: now)
     keyboard = tools[.keyboard] as? Keyboard ?? Keyboard(output: keyboardOutput)
+    metronome = tools[.metronome] as? Metronome ?? Metronome(output: metronomeOutput)
     var connectedTools = tools
+    if connectedTools[.metronome] == nil { connectedTools[.metronome] = metronome }
     if connectedTools[.keyboard] == nil { connectedTools[.keyboard] = keyboard }
     if connectedTools[.pitchMonitor] == nil { connectedTools[.pitchMonitor] = pitch }
     self.tools = connectedTools
@@ -85,7 +89,20 @@ public final class AppController {
 
   public func scrollKeyboard(to position: Double) { keyboard.scroll(to: position) }
 
-  public func advanceTime() { pitch.refresh() }
+  public func setMetronomeBPM(_ text: String) -> Bool { metronome.setBPM(text) }
+
+  public func adjustMetronomeBPM(by delta: Int) { metronome.adjustBPM(by: delta) }
+
+  public func setMetronomeMeter(_ meter: Meter) { metronome.setMeter(meter) }
+
+  public func startMetronome() { metronome.start() }
+
+  public func stopMetronome() { metronome.stop() }
+
+  public func advanceTime() {
+    pitch.refresh()
+    metronome.refresh()
+  }
 
   private func broadcast(_ event: ToolEvent) {
     let time = now()
