@@ -8,10 +8,8 @@ import Foundation
 @MainActor
 public final class PitchAudioInput: PitchInput {
   public enum Source { case microphone, pcm }
-  private let source: Source
   private let audioSession: AudioSession
-  private var engine: AVAudioEngine?
-  private var hasMicrophoneTap = false
+  private let microphone: (any MicrophoneCapture)?
   private var taps: [PitchTap] = []
   private var analyzedFrames = 0
   private var candidates: [PitchSample] = []
@@ -19,26 +17,22 @@ public final class PitchAudioInput: PitchInput {
   private var handler: (@MainActor (PitchSample) -> Void)?
   private var recentSamples: [Float] = []
   private var generation = 0
+  private var request: AudioRequest?
+  public var onFailure: (@MainActor () -> Void)?
   private var currentAmplitude: Float = 0
   public private(set) var sampleRate: Double = 0
 
   public init(source: Source = .microphone, audioSession: AudioSession? = nil) {
-    self.source = source
+    microphone = source == .microphone ? SystemMicrophoneCapture() : nil
     self.audioSession = audioSession ?? (source == .pcm ? .offline : .shared)
   }
 
-  public var permission: MicrophonePermission {
-    if source == .pcm { return .granted }
-    #if os(iOS)
-      switch AVAudioApplication.shared.recordPermission {
-      case .granted: return .granted
-      case .denied: return .denied
-      default: return .undetermined
-      }
-    #else
-      return .denied
-    #endif
+  init(audioSession: AudioSession, microphone: any MicrophoneCapture) {
+    self.audioSession = audioSession
+    self.microphone = microphone
   }
+
+  public var permission: MicrophonePermission { microphone?.permission ?? .granted }
 
   public func requestPermission() async -> MicrophonePermission {
     #if os(iOS)
@@ -49,25 +43,37 @@ public final class PitchAudioInput: PitchInput {
 
   public func start(handler: @escaping @MainActor (PitchSample) -> Void) throws {
     stop()
-    try audioSession.start(for: self, tool: .pitchMonitor) {
-      self.handler = handler
-      guard source == .microphone else { return }
-      #if os(iOS)
-        let engine = AVAudioEngine()
-        self.engine = engine
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else {
-          throw CocoaError(.fileReadUnknown)
+    self.handler = handler
+    guard let microphone else {
+      do {
+        try audioSession.start(for: self, tool: .pitchMonitor) {
+        } rollback: {
+          stopAudio()
         }
-        configure(format: format)
-        input.installTap(onBus: 0, bufferSize: 512, format: format, block: makeMicrophoneTap())
-        hasMicrophoneTap = true
-        engine.prepare()
-        try engine.start()
-      #endif
-    } rollback: {
-      stopAudio()
+      } catch {
+        self.handler = nil
+        throw error
+      }
+      return
+    }
+    let request = AudioRequest()
+    self.request = request
+    let work = audioSession.work
+    let tap = makeMicrophoneTap()
+    work.submit { [weak self] in
+      guard !request.isCancelled else { return }
+      do {
+        try work.start(for: ObjectIdentifier(microphone), tool: .pitchMonitor) {
+          try microphone.start(tap: tap)
+        } rollback: {
+          microphone.stop()
+        }
+      } catch {
+        Task { @MainActor [weak self] in
+          guard let self, !request.isCancelled else { return }
+          self.onFailure?()
+        }
+      }
     }
   }
 
@@ -85,17 +91,21 @@ public final class PitchAudioInput: PitchInput {
 
   public func stop() {
     stopAudio()
-    audioSession.stop(for: self)
+    if let microphone {
+      let work = audioSession.work
+      work.submit {
+        microphone.stop()
+        work.stop(for: ObjectIdentifier(microphone))
+      }
+    } else {
+      audioSession.stop(for: self)
+    }
   }
 
   private func stopAudio() {
     generation += 1
-    if let engine {
-      if hasMicrophoneTap { engine.inputNode.removeTap(onBus: 0) }
-      engine.stop()
-    }
-    hasMicrophoneTap = false
-    engine = nil
+    request?.cancel()
+    request = nil
     taps.removeAll()
     format = nil
     recentSamples.removeAll(keepingCapacity: true)

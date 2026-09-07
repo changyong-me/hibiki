@@ -20,9 +20,17 @@ public struct PitchSample: Sendable {
 @MainActor
 public protocol PitchInput: AnyObject {
   var permission: MicrophonePermission { get }
+  var onFailure: (@MainActor () -> Void)? { get set }
   func requestPermission() async -> MicrophonePermission
   func start(handler: @escaping @MainActor (PitchSample) -> Void) throws
   func stop()
+}
+
+extension PitchInput {
+  public var onFailure: (@MainActor () -> Void)? {
+    get { nil }
+    set { _ = newValue }
+  }
 }
 
 @MainActor
@@ -53,6 +61,7 @@ public final class PitchMonitor: ToolController {
   public init(input: (any PitchInput)?, now: @escaping () -> TimeInterval) {
     self.input = input
     self.now = now
+    input?.onFailure = { [weak self] in self?.failed() }
   }
 
   public func receive(_ event: ToolEvent, at time: TimeInterval) {
@@ -103,9 +112,13 @@ public final class PitchMonitor: ToolController {
       try input.start { [weak self] sample in self?.accept(sample) }
       errorMessage = nil
     } catch {
-      stop()
-      errorMessage = "마이크 입력을 시작할 수 없습니다."
+      failed()
     }
+  }
+
+  private func failed() {
+    stop()
+    errorMessage = "마이크 입력을 시작할 수 없습니다."
   }
 
   private func stop() {

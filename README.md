@@ -57,5 +57,6 @@ AudioKitEX 5.7.0을 연결합니다. 전이 의존성을 포함한 최초 해결
 저장소 루트와 Xcode의 `Package.resolved`에 고정되어 있습니다.
 피치 입력의 자동 측정 결과와 실기기 확인 범위는 [검증 기록](docs/verification/pitch-monitor.md)에 있습니다.
 
+[튜너 탭 전환 지연 검증](docs/verification/pitch-tab-responsiveness.md),
 [메트로놈 검증 기록](docs/verification/metronome.md),
 [제어 계층 연결 방법](docs/app-control.md)과 [도구 라이선스](licenses/README.md)를 참조합니다.

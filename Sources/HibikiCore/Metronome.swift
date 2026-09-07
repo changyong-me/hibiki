@@ -32,7 +32,10 @@ public final class Metronome: ToolController {
   private var active = false
   private var interrupted = false
 
-  init(output: MetronomeAudioOutput?) { self.output = output }
+  init(output: MetronomeAudioOutput?) {
+    self.output = output
+    output?.onFailure = { [weak self] in self?.failed() }
+  }
 
   func setBPM(_ text: String) -> Bool {
     guard let value = Int(text.trimmingCharacters(in: .whitespaces)), (40...200).contains(value)
@@ -63,9 +66,13 @@ public final class Metronome: ToolController {
       errorMessage = nil
       refresh()
     } catch {
-      stop()
-      errorMessage = "메트로놈 소리를 재생할 수 없습니다."
+      failed()
     }
+  }
+
+  private func failed() {
+    stop()
+    errorMessage = "메트로놈 소리를 재생할 수 없습니다."
   }
 
   func stop() {

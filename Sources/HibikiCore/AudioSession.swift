@@ -6,40 +6,38 @@ import Foundation
 public final class AudioSession {
   public static let shared = AudioSession()
   static var offline: AudioSession { AudioSession(hardware: OfflineAudioSessionHardware()) }
-  private let hardware: any AudioSessionHardware
-  private weak var owner: AnyObject?
+  let work: AudioWorkQueue
   #if os(iOS)
     private var center: NotificationCenter?
     private var observers: [NSObjectProtocol] = []
   #endif
 
-  public init() { hardware = SystemAudioSessionHardware() }
+  public init() { work = AudioWorkQueue(hardware: SystemAudioSessionHardware()) }
 
-  init(hardware: any AudioSessionHardware) { self.hardware = hardware }
+  init(hardware: any AudioSessionHardware) { work = AudioWorkQueue(hardware: hardware) }
 
   func start(
     for owner: AnyObject, tool: Tool,
     audio: () throws -> Void, rollback: () -> Void
   ) throws {
-    guard self.owner == nil || self.owner === owner else {
-      throw CocoaError(.featureUnsupported)
-    }
+    // PCM injection executes analysis callbacks on MainActor. Only hardware work uses the queue.
+    let owner = ObjectIdentifier(owner)
+    try work.sync { try work.checkOwner(owner) }
     do {
-      if self.owner == nil { try hardware.activate(for: tool) }
+      try work.sync {
+        try work.activate(for: tool)
+        work.claim(owner)
+      }
       try audio()
-      self.owner = owner
     } catch {
       rollback()
-      hardware.deactivate()
-      self.owner = nil
+      work.sync { work.deactivate() }
       throw error
     }
   }
 
   func stop(for owner: AnyObject) {
-    guard self.owner === owner else { return }
-    hardware.deactivate()
-    self.owner = nil
+    work.sync { work.stop(for: ObjectIdentifier(owner)) }
   }
   #if os(iOS)
     /// Connects system notifications to the same app interface used by tests.
@@ -92,7 +90,6 @@ public final class AudioSession {
   #endif
 }
 
-@MainActor
 protocol AudioSessionHardware {
   func activate(for tool: Tool) throws
   func deactivate()
@@ -103,7 +100,6 @@ private struct OfflineAudioSessionHardware: AudioSessionHardware {
   func deactivate() {}
 }
 
-@MainActor
 private struct SystemAudioSessionHardware: AudioSessionHardware {
   func activate(for tool: Tool) throws {
     #if os(iOS)

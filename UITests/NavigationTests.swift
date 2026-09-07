@@ -23,11 +23,7 @@ final class NavigationTests: XCTestCase {
       app.buttons["metronome.decrease"].tap()
     }
     XCTAssertEqual(bpm.label, "40")
-    for meter in ["2/4", "3/4", "4/4", "6/8"] {
-      app.buttons["metronome.meter"].tap()
-      app.buttons[meter].tap()
-      XCTAssertEqual(app.buttons["metronome.meter"].value as? String, meter)
-    }
+    assertMeterChoices(app)
     let toggle = app.buttons["metronome.toggle"]
     toggle.tap()
     XCTAssertEqual(toggle.label, "정지")
@@ -55,6 +51,15 @@ final class NavigationTests: XCTestCase {
     toggle.tap()
     XCTAssertEqual(position.value as? String, "정지")
     assertMetronomeResume(app)
+  }
+
+  @MainActor
+  private func assertMeterChoices(_ app: XCUIApplication) {
+    for meter in ["2/4", "3/4", "4/4", "6/8"] {
+      app.buttons["metronome.meter"].tap()
+      app.buttons[meter].tap()
+      XCTAssertEqual(app.buttons["metronome.meter"].value as? String, meter)
+    }
   }
 
   @MainActor

@@ -1,164 +1,65 @@
-import AVFoundation
 import Foundation
 
-/// Audio and display share the player's sample clock. UI timers only refill future audio.
 @MainActor
 public final class MetronomeAudioOutput {
-  private let engine = AVAudioEngine()
-  private let player = AVAudioPlayerNode()
-  private let offline: Bool
-  private let rate = 48000.0
-  private let audioSession: AudioSession
-  private var running = false
-  private var meter: Meter = .fourFour
-  private var bpm = 120
-  private var origin: Int64 = 0
-  private var renderedOrigin: Int64 = 0
-  private var queuedUntil: Int64 = 0
-  private struct Beat {
-    let frame: Int64
-    let index: Int
-    let period: Int64
+  private let engine: MetronomeAudioEngine
+  private let commands: AudioOutputCommands
+  private(set) var position: Int?
+  private var refreshPending = false
+  var onFailure: (() -> Void)? {
+    get { commands.onFailure }
+    set { commands.onFailure = newValue }
   }
-  private var beats: [Beat] = []
-  private let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 1)!
 
   public init(offline: Bool = false, audioSession: AudioSession? = nil) throws {
-    self.offline = offline
-    self.audioSession = audioSession ?? (offline ? .offline : .shared)
-    engine.attach(player)
-    engine.connect(player, to: engine.mainMixerNode, format: format)
-    if offline {
-      try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
+    let commands = AudioOutputCommands(offline: offline, audioSession: audioSession)
+    self.commands = commands
+    engine = try commands.work.sync {
+      try MetronomeAudioEngine(offline: offline, work: commands.work)
     }
-    engine.prepare()
-  }
-
-  private var frame: Int64 {
-    if offline { return origin + engine.manualRenderingSampleTime - renderedOrigin }
-    guard let render = player.lastRenderTime, let time = player.playerTime(forNodeTime: render)
-    else { return origin }
-    return origin + max(0, time.sampleTime)
-  }
-
-  var position: Int? {
-    guard running, let beat = beats.last(where: { $0.frame <= frame }) else { return nil }
-    let subdivision = min(
-      meter.subdivisions - 1,
-      Int((frame - beat.frame) * Int64(meter.subdivisions) / beat.period))
-    return beat.index * meter.subdivisions + subdivision
   }
 
   func start(bpm: Int, meter: Meter) throws {
     stop()
-    self.bpm = bpm
-    self.meter = meter
-    try audioSession.start(for: self, tool: .metronome) {
-      try engine.start()
-      running = true
-      origin = 0
-      renderedOrigin = engine.manualRenderingSampleTime
-      beats = [Beat(frame: 0, index: 0, period: period)]
-      queuedUntil = 0
-      refresh()
-      player.play()
-    } rollback: {
-      stopAudio()
-    }
+    try commands.run { [engine] in try engine.start(bpm: bpm, meter: meter) }
   }
-
-  private var period: Int64 { Int64((60 * rate / Double(bpm)).rounded()) }
 
   func setBPM(_ value: Int) {
-    bpm = value
-    guard running else { return }
-    let current = frame
-    // Keep the next audible beat at its already promised time. Its duration uses the new BPM.
-    guard let next = beats.first(where: { $0.frame > current }) else { return }
-    beats.removeAll { $0.frame >= next.frame }
-    beats.append(Beat(frame: next.frame, index: next.index, period: period))
-    replaceQueue(at: current)
-  }
-
-  private func replaceQueue(at current: Int64) {
-    // Preserve the engine timeline while replacing future buffers. Rendering can continue
-    // during this main-actor operation; the node start time keeps the new queue aligned.
-    let resumeTime = player.nodeTime(
-      forPlayerTime: AVAudioTime(sampleTime: current - origin, atRate: rate))
-    player.stop()
-    origin = current
-    renderedOrigin = engine.manualRenderingSampleTime
-    queuedUntil = current
-    refresh()
-    player.play(at: resumeTime)
+    try? commands.run { [engine] in engine.setBPM(value) }
   }
 
   func refresh() {
-    guard running else { return }
-    let current = frame
-    let horizon = current + Int64(rate * 3)
-    while let last = beats.last, last.frame + last.period <= horizon + Int64(rate / 2) {
-      beats.append(
-        Beat(frame: last.frame + last.period, index: (last.index + 1) % meter.beats, period: period)
-      )
-    }
-    while queuedUntil < horizon {
-      let count = Int64(rate / 2)
-      let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count))!
-      buffer.frameLength = AVAudioFrameCount(count)
-      let data = buffer.floatChannelData![0]
-      for index in 0..<Int(count) { data[index] = 0 }
-      for beat in beats where beat.frame < queuedUntil + count && beat.frame + 960 > queuedUntil {
-        let start = max(queuedUntil, beat.frame)
-        let end = min(queuedUntil + count, beat.frame + 960)
-        for sample in start..<end {
-          let elapsed = Double(sample - beat.frame) / rate
-          let frequency = beat.index == 0 ? 1760.0 : 880.0
-          data[Int(sample - queuedUntil)] = Float(
-            0.5 * sin(2 * .pi * frequency * elapsed) * exp(-elapsed * 220))
-        }
+    if commands.offline {
+      position = commands.work.sync {
+        engine.refresh()
+        return engine.position
       }
-      player.scheduleBuffer(
-        buffer,
-        at: AVAudioTime(sampleTime: queuedUntil - origin, atRate: rate))
-      queuedUntil += count
+      return
     }
-    // Retain the current beat and future beats, including a sounding click's tail.
-    if let index = beats.lastIndex(where: { $0.frame <= current }), index > 0 {
-      beats.removeFirst(index)
+    guard !refreshPending else { return }
+    refreshPending = true
+    let request = commands.request
+    commands.work.submit { [weak self, engine] in
+      guard !request.isCancelled else { return }
+      engine.refresh()
+      let position = engine.position
+      Task { @MainActor [weak self] in
+        guard let self, !request.isCancelled else { return }
+        self.position = position
+        self.refreshPending = false
+      }
     }
   }
 
   func stop() {
-    stopAudio()
-    audioSession.stop(for: self)
-  }
-
-  private func stopAudio() {
-    running = false
-    player.stop()
-    engine.stop()
-    beats.removeAll()
+    commands.stop { [engine] in engine.stop() }
+    position = nil
+    refreshPending = false
   }
 
   /// Renders the production player and scheduler through the engine's controlled audio clock.
   public func render(seconds: Double) throws -> [Float] {
-    guard offline, seconds.isFinite, seconds > 0, seconds <= 10 else {
-      throw CocoaError(.featureUnsupported)
-    }
-    if !engine.isRunning { try engine.start() }
-    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096)!
-    var result: [Float] = []
-    let total = Int(seconds * rate)
-    while result.count < total {
-      refresh()
-      let count = AVAudioFrameCount(min(4096, total - result.count))
-      guard try engine.renderOffline(count, to: buffer) == .success else {
-        throw CocoaError(.fileReadUnknown)
-      }
-      result.append(
-        contentsOf: UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(count)))
-    }
-    return result
+    guard commands.offline else { throw CocoaError(.featureUnsupported) }
+    return try commands.work.sync { try engine.render(seconds: seconds) }
   }
 }

@@ -25,7 +25,10 @@ public final class Keyboard: ToolController {
   @ObservationIgnored private var active = false
   @ObservationIgnored private var interrupted = false
 
-  public init(output: PianoAudioOutput? = nil) { self.output = output }
+  public init(output: PianoAudioOutput? = nil) {
+    self.output = output
+    output?.onFailure = { [weak self] in self?.failed() }
+  }
 
   func press(_ midi: Int, touch: Int) {
     guard selected, active, !interrupted, (36...95).contains(midi), touches[touch] == nil
@@ -37,8 +40,7 @@ public final class Keyboard: ToolController {
       pressedNotes = Set(touches.values)
       errorMessage = nil
     } catch {
-      clear()
-      errorMessage = "피아노 소리를 재생할 수 없습니다."
+      failed()
     }
   }
 
@@ -68,6 +70,11 @@ public final class Keyboard: ToolController {
     } else if case .audioRouteChanged = event {
       clear()
     }
+  }
+
+  private func failed() {
+    clear()
+    errorMessage = "피아노 소리를 재생할 수 없습니다."
   }
 
   private func clear() {

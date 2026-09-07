@@ -171,7 +171,6 @@ struct AudioSessionTests {
   }
 }
 
-@MainActor
 final class TestAudioSessionHardware: AudioSessionHardware {
   var activeTool: Tool?
   var activations = 0
