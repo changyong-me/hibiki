@@ -103,6 +103,7 @@ struct KeyboardTests {
       let samples = try output.render(seconds: 0.35)
       #expect(samples.contains { abs($0) > 0.001 }, "Silent MIDI \(midi)")
       let expected = 440 * pow(2, Double(midi - 69) / 12)
+      #expect(magnitude(samples, at: expected) > 0.0001, "Missing fundamental for MIDI \(midi)")
       let measured = frequency(samples: Array(samples.suffix(12000)), expected: expected)
       let cents = 1200 * log2(measured / expected)
       worst = max(worst, abs(cents))

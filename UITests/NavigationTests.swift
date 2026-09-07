@@ -14,7 +14,7 @@ final class NavigationTests: XCTestCase {
     XCTAssertEqual(scroll.value as? String, "50%")
     scroll.adjust(toNormalizedSliderPosition: 0)
     XCTAssertTrue(app.buttons["keyboard.key.36"].waitForExistence(timeout: 5))
-    app.buttons["keyboard.key.36"].press(forDuration: 0.2)
+    assertHeldKey(app, midi: 36, label: "0옥 도")
     XCTAssertEqual(app.staticTexts["keyboard.notes"].label, "—")
     XCTAssertFalse(app.staticTexts["keyboard.error"].exists)
     let position = scroll.value as? String
@@ -22,7 +22,7 @@ final class NavigationTests: XCTestCase {
     XCTAssertEqual(scroll.value as? String, position)
     scroll.adjust(toNormalizedSliderPosition: 1)
     XCTAssertTrue(app.buttons["keyboard.key.95"].waitForExistence(timeout: 5))
-    app.buttons["keyboard.key.95"].tap()
+    assertHeldKey(app, midi: 95, label: "4옥 시")
     XCTAssertFalse(app.staticTexts["keyboard.error"].exists)
     let end = scroll.value as? String
     app.tabBars.buttons["피치 모니터"].tap()
@@ -35,6 +35,23 @@ final class NavigationTests: XCTestCase {
     app.launch()
     app.tabBars.buttons["건반"].tap()
     XCTAssertEqual(scroll.value as? String, "50%")
+  }
+
+  @MainActor
+  private func assertHeldKey(_ app: XCUIApplication, midi: Int, label: String) {
+    let observed = expectation(description: "Held key displays \(label)")
+    let timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { timer in
+      let matched = MainActor.assumeIsolated {
+        app.staticTexts["keyboard.notes"].label == label
+      }
+      if matched {
+        observed.fulfill()
+        timer.invalidate()
+      }
+    }
+    app.buttons["keyboard.key.\(midi)"].press(forDuration: 1.5)
+    timer.invalidate()
+    wait(for: [observed], timeout: 0.2)
   }
 
   @MainActor

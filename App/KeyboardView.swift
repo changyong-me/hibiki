@@ -5,18 +5,18 @@ import UIKit
 struct KeyboardView: View {
   let controller: AppController
 
+  private var pressedNoteLabels: String {
+    controller.keyboard.keys.filter { controller.keyboard.pressedNotes.contains($0.midi) }
+      .map(\.label).joined(separator: " · ")
+  }
+
   var body: some View {
+    let labels = pressedNoteLabels
     NavigationStack {
       VStack(spacing: 24) {
-        Text(
-          controller.keyboard.keys.filter { controller.keyboard.pressedNotes.contains($0.midi) }
-            .map(\.label).joined(separator: " · ").isEmpty
-            ? "—"
-            : controller.keyboard.keys.filter { controller.keyboard.pressedNotes.contains($0.midi) }
-              .map(\.label).joined(separator: " · ")
-        )
-        .font(.title2)
-        .accessibilityIdentifier("keyboard.notes")
+        Text(labels.isEmpty ? "—" : labels)
+          .font(.title2)
+          .accessibilityIdentifier("keyboard.notes")
         Text("A4 = 440 Hz")
           .font(.subheadline.monospacedDigit())
           .foregroundStyle(.secondary)

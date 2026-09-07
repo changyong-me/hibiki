@@ -20,7 +20,7 @@ public final class Keyboard: ToolController {
   public private(set) var pressedNotes: Set<Int> = []
   public private(set) var errorMessage: String?
   @ObservationIgnored private let output: PianoAudioOutput?
-  @ObservationIgnored private var touches: [Int: (note: Int, channel: UInt8)] = [:]
+  @ObservationIgnored private var touches: [Int: Int] = [:]
   @ObservationIgnored private var selected = false
   @ObservationIgnored private var active = false
   @ObservationIgnored private var interrupted = false
@@ -28,16 +28,13 @@ public final class Keyboard: ToolController {
   public init(output: PianoAudioOutput? = nil) { self.output = output }
 
   func press(_ midi: Int, touch: Int) {
-    guard selected, active, !interrupted, (36...95).contains(midi), touches[touch] == nil,
-      let channel = (UInt8(0)..<16).first(where: { candidate in
-        !touches.values.contains { $0.channel == candidate }
-      })
+    guard selected, active, !interrupted, (36...95).contains(midi), touches[touch] == nil
     else { return }
     do {
       guard let output else { throw CocoaError(.fileNoSuchFile) }
       if !pressedNotes.contains(midi) { try output.start(note: midi, channel: 0) }
-      touches[touch] = (midi, channel)
-      pressedNotes = Set(touches.values.map(\.note))
+      touches[touch] = midi
+      pressedNotes = Set(touches.values)
       errorMessage = nil
     } catch {
       errorMessage = "피아노 소리를 재생할 수 없습니다."
@@ -46,10 +43,10 @@ public final class Keyboard: ToolController {
 
   func release(touch: Int) {
     guard let held = touches.removeValue(forKey: touch) else { return }
-    if !touches.values.contains(where: { $0.note == held.note }) {
-      output?.release(note: held.note, channel: 0)
+    if !touches.values.contains(held) {
+      output?.release(note: held, channel: 0)
     }
-    pressedNotes = Set(touches.values.map(\.note))
+    pressedNotes = Set(touches.values)
   }
 
   func scroll(to position: Double) {
