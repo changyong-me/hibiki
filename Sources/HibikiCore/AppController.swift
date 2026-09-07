@@ -37,7 +37,7 @@ public final class AppController {
     pitchInput: (any PitchInput)? = nil,
     now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
   ) {
-    pitch = PitchMonitor(input: pitchInput, now: now)
+    pitch = tools[.pitchMonitor] as? PitchMonitor ?? PitchMonitor(input: pitchInput, now: now)
     var connectedTools = tools
     if connectedTools[.pitchMonitor] == nil { connectedTools[.pitchMonitor] = pitch }
     self.tools = connectedTools

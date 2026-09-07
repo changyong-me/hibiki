@@ -22,9 +22,9 @@ struct PitchMonitorView: View {
         }
         .font(.subheadline.monospacedDigit())
         .foregroundStyle(.secondary)
-        PitchRuler(position: pitch.position, names: pitch.neighboringNotes)
+        PitchRuler(position: pitch.position)
           .opacity(pitch.isFaded ? 0.3 : 1)
-          .animation(reduceMotion ? nil : .easeOut(duration: 0.016), value: pitch.position)
+          .animation(reduceMotion ? nil : .easeOut(duration: 0.032), value: pitch.position)
           .frame(height: 140)
           .accessibilityLabel("음높이 눈금")
           .accessibilityValue(pitch.neighboringNotes.joined(separator: ", "))
@@ -54,7 +54,6 @@ struct PitchMonitorView: View {
 
 private struct PitchRuler: View, @MainActor Animatable {
   var position: Double
-  let names: [String]
   var animatableData: Double {
     get { position }
     set { position = newValue }
@@ -63,25 +62,27 @@ private struct PitchRuler: View, @MainActor Animatable {
   var body: some View {
     GeometryReader { geometry in
       let spacing = geometry.size.width / 5
-      let center = position.rounded()
+      let center = Int(position.rounded())
       ZStack {
         ZStack {
           Rectangle().frame(height: 1).foregroundStyle(.tertiary).offset(y: 2)
-          ForEach(-12...12, id: \.self) { tick in
-            let offset = Double(tick) / 5
+          ForEach((center * 5 - 12)...(center * 5 + 12), id: \.self) { tick in
             Rectangle()
               .fill(tick.isMultiple(of: 5) ? Color.secondary : Color.secondary.opacity(0.35))
               .frame(width: 1, height: tick.isMultiple(of: 5) ? 25 : 13)
               .offset(
-                x: (center + offset - position) * spacing, y: tick.isMultiple(of: 5) ? -10 : -4)
+                x: (Double(tick) / 5 - position) * spacing, y: tick.isMultiple(of: 5) ? -10 : -4)
           }
-          ForEach(-2...2, id: \.self) { offset in
-            Text(names[offset + 2])
-              .font(.system(size: offset == 0 ? 17 : 13, weight: offset == 0 ? .medium : .regular))
-              .foregroundStyle(offset == 0 ? .primary : .secondary)
-              .offset(x: (center + Double(offset) - position) * spacing, y: 32)
+          ForEach((center - 2)...(center + 2), id: \.self) { midi in
+            Text(PitchMonitor.noteName(for: midi))
+              .font(
+                .system(size: midi == center ? 17 : 13, weight: midi == center ? .medium : .regular)
+              )
+              .foregroundStyle(midi == center ? .primary : .secondary)
+              .offset(x: (Double(midi) - position) * spacing, y: 32)
           }
         }
+        .frame(width: geometry.size.width, height: geometry.size.height)
         .mask(
           LinearGradient(
             stops: [

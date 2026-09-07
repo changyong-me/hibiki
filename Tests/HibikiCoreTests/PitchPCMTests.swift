@@ -59,7 +59,7 @@ struct PitchPCMTests {
           worstProcessing = max(worstProcessing, processing)
           let error = abs(1200 * log2(max(app.pitch.frequency, 1) / frequency))
           if !app.pitch.isFaded, error <= 5, first == nil {
-            first = Double(frame) / rate + processing + 0.016
+            first = Double(frame) / rate + processing + 0.032
           }
           if Double(frame) / rate >= 0.25 { worstError = max(worstError, error) }
         }
@@ -70,7 +70,7 @@ struct PitchPCMTests {
       app.setActive(false)
     }
     print(
-      "Sweep: worst update incl. processing + 16ms animation=\(worstLatency)s, error=\(worstError)c, callback=\(worstProcessing)s"
+      "Sweep: worst update incl. processing + 32ms animation=\(worstLatency)s, error=\(worstError)c, callback=\(worstProcessing)s"
     )
   }
 
@@ -90,7 +90,7 @@ struct PitchPCMTests {
           let cost = ProcessInfo.processInfo.systemUptime - began
           let error = abs(1200 * log2(max(app.pitch.frequency, 1) / frequency))
           if !app.pitch.isFaded, error <= 5, first == nil {
-            first = Double(frame + 512) / rate + cost + 0.016
+            first = Double(frame + 512) / rate + cost + 0.032
           }
         }
         print("Harmonics \(rate)Hz \(frequency)Hz first=\(first ?? -1)")

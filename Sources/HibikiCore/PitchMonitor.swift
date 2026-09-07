@@ -142,7 +142,7 @@ public final class PitchMonitor: ToolController {
     lastValid = time
   }
 
-  private static func noteName(for midi: Int) -> String {
+  public static func noteName(for midi: Int) -> String {
     let names = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]
     return names[(midi % 12 + 12) % 12] + String(midi / 12 - 1)
   }

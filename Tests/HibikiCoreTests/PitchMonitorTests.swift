@@ -106,6 +106,15 @@ struct PitchMonitorTests {
     #expect(input.isRunning)
   }
 
+  @Test func injectedPitchToolUsesTheVisibleDisplayState() {
+    let input = TestPitchInput()
+    let pitch = PitchMonitor(input: input, now: { 0 })
+    let app = AppController(tools: [.pitchMonitor: pitch])
+    app.setActive(true)
+    input.send(frequency: 440, amplitude: 0.1)
+    #expect(app.pitch.noteName == "A4")
+  }
+
   @Test func validMicrophoneInputDisplaysConcertA() {
     let input = TestPitchInput()
     let app = AppController(pitchInput: input)

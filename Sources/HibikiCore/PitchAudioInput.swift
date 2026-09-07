@@ -110,11 +110,22 @@ public final class PitchAudioInput: PitchInput {
     // PitchTap initializes each tracker from this global, so set it on the same serial actor.
     Settings.audioFormat = buffer.format
     candidates.removeAll(keepingCapacity: true)
-    for (index, tap) in taps.enumerated() where index == 0 || analyzedFrames >= 2048 {
+    for (index, tap) in taps.enumerated() where analyzedFrames >= index * 2048 {
       tap.doHandleTapBlock(buffer: buffer, at: AVAudioTime(sampleTime: 0, atRate: sampleRate))
     }
     analyzedFrames += Int(buffer.frameLength)
-    if let best = candidates.max(by: { $0.confidence < $1.confidence }) { handler?(best) }
+    let audible = candidates.filter { $0.amplitude >= 0.0001 }
+    let best = audible.max { left, right in
+      let ratio =
+        max(left.frequency, right.frequency) / max(1, min(left.frequency, right.frequency))
+      if left.confidence > 0.98, right.confidence > 0.98,
+        ratio > 1.5, abs(ratio - ratio.rounded()) < 0.02
+      {
+        return left.frequency < right.frequency
+      }
+      return left.confidence < right.confidence
+    }
+    handler?(best ?? PitchSample(frequency: 0, amplitude: 0, confidence: 0))
   }
 
   private func configure(format: AVAudioFormat) {
