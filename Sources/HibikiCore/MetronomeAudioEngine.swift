@@ -109,7 +109,9 @@ final class MetronomeAudioEngine: @unchecked Sendable {
     let horizon = current + Int64(rate * 3)
     while let last = beats.last, last.frame + last.period <= horizon + Int64(rate / 2) {
       beats.append(
-        Beat(frame: last.frame + last.period, index: (last.index + 1) % meter.positions, period: period)
+        Beat(
+          frame: last.frame + last.period, index: (last.index + 1) % meter.positions, period: period
+        )
       )
     }
     while queuedUntil < horizon {
