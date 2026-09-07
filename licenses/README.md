@@ -23,12 +23,16 @@ Soundpipe의 inih BSD-3-Clause 고지도 포함합니다. 나머지는 각 파�
 
 ## 피아노 음원
 
-FreePats FM Synthesized Piano #1 SF2, 2019-09-16 배포본을 수정 없이 포함합니다.
-[배포 파일](https://github.com/freepats/fm-piano1/releases/download/2019-09-16/FM-Piano1-SF2-20190916.7z)의
-`README.txt`와 `LICENSE.txt`를 `FM-Piano1-readme.txt`, `FM-Piano1-CC0.txt`로 보존합니다.
-Roberto가 Hexter 소프트웨어 신시사이저로 생성한 DX7 전자피아노 음색이며 CC0로 배포됩니다.
-[제작 페이지](https://freepats.zenvoid.org/ElectricPiano/synthesized-piano.html)
+FreePats YDP Grand Piano SF2, 2016-08-04 배포본을 수정 없이 포함합니다.
+재생 시 전체 음높이를 15센트 내려 A4를 440Hz에 가깝게 맞춥니다.
+[배포 파일](https://freepats.zenvoid.org/Piano/YDP-GrandPiano/YDP-GrandPiano-SF2-20160804.tar.bz2)의
+`YDP-GrandPiano-20160804.txt`를 `YDP-GrandPiano-readme.txt`로 보존합니다.
+원본 녹음은 Dr. Mikhail Krishtal과 Zenph Studios 팀이 제작했으며,
+Roberto가 FreePats용 SoundFont를 제작했습니다.
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)으로 배포됩니다.
+제작자, 출처 및 라이선스 고지를 앱의 `ThirdPartyNotices.txt`에도 포함합니다.
+[제작 페이지](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html)
 
-- 원본 7z SHA-256: `543774e268e00eaf13968c53d9a42eada7f13564e559d51534ed552507c971ad`
-- 번들 SF2 SHA-256: `5bbf457fa4ec98b1007fcae75f8e2f7ab39dbddea7a5f49c974059a5efdf7af4`
+- 원본 tar.bz2 SHA-256: `d243dc3e182a60df2a16e92828c1821cf3eb5748b45e2e2bdcfa9cf7af056026`
+- 번들 SF2 SHA-256: `8757076aecf80abdad1e8f8f6168370399b06f94481796986e6e75ceca09ad21`
 - SwiftPM 리소스 번들에 SF2 하나를 포함합니다. 다운로드 경로는 앱에 없습니다.

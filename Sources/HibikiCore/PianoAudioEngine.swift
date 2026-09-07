@@ -16,10 +16,11 @@ final class PianoAudioEngine: @unchecked Sendable {
     engine.connect(sampler, to: engine.mainMixerNode, format: format)
     guard
       let bank = Bundle.module.url(
-        forResource: "FM-Piano1-20190916", withExtension: "sf2")
+        forResource: "YDP-GrandPiano-20160804", withExtension: "sf2")
     else { throw CocoaError(.fileNoSuchFile) }
     try sampler.loadSoundBankInstrument(at: bank, program: 0, bankMSB: 0x79, bankLSB: 0)
-    sampler.globalTuning = 0
+    // The bundled YDP A4 measures about 443.84 Hz; lower it toward 440 Hz.
+    sampler.globalTuning = -15
     if offline {
       try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
     }
