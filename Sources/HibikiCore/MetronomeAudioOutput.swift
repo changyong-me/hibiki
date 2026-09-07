@@ -86,11 +86,8 @@ public final class MetronomeAudioOutput {
   private func replaceQueue(at current: Int64) {
     // Preserve the engine timeline while replacing future buffers. Rendering can continue
     // during this main-actor operation; the node start time keeps the new queue aligned.
-    let resumeTime =
-      offline
-      ? nil
-      : player.nodeTime(
-        forPlayerTime: AVAudioTime(sampleTime: current - origin, atRate: rate))
+    let resumeTime = player.nodeTime(
+      forPlayerTime: AVAudioTime(sampleTime: current - origin, atRate: rate))
     player.stop()
     origin = current
     renderedOrigin = engine.manualRenderingSampleTime
