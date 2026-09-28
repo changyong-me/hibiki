@@ -18,7 +18,11 @@ struct PitchRulerDrawing: UIViewRepresentable {
   func sizeThatFits(_ proposal: ProposedViewSize, uiView: PitchRulerCanvas, context: Context)
     -> CGSize?
   {
-    CGSize(width: proposal.width ?? 0, height: uiView.font.lineHeight + 12 + 32)
+    let width = proposal.width ?? 0
+    return CGSize(
+      width: width,
+      height: PitchRulerCanvas.tickAreaHeight + PitchRulerCanvas.labelGap + uiView.font.lineHeight
+        + PitchRulerCanvas.sag(forWidth: width))
   }
 
   static func dismantleUIView(_ view: PitchRulerCanvas, coordinator: ()) {
@@ -28,10 +32,28 @@ struct PitchRulerDrawing: UIViewRepresentable {
 
 @MainActor
 class PitchRulerCanvas: UIView {
+  static let tickAreaHeight: CGFloat = 28
+  static let labelGap: CGFloat = 10
+  /// The dial's radius as a multiple of its width; a larger value is flatter.
+  static let curvature: CGFloat = 1.5
+
+  /// How far the ends of the dial fall below its center.
+  static func sag(forWidth width: CGFloat) -> CGFloat {
+    let radius = width * curvature
+    guard radius > 0 else { return 0 }
+    return radius * (1 - cos(asin(width / 2 / radius)))
+  }
+
   var noteSpacing: CGFloat = 80 {
     didSet { if noteSpacing != oldValue { setNeedsDisplay() } }
   }
-  var font: UIFont { .preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection) }
+  var font: UIFont {
+    let base = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: traitCollection)
+    return UIFont(
+      descriptor: base.fontDescriptor.addingAttributes([
+        .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.regular]
+      ]), size: base.pointSize)
+  }
   private(set) var position: Double
   private var target: Double
   private var velocity: Double = 0
@@ -111,26 +133,42 @@ class PitchRulerCanvas: UIView {
 
   override func draw(_ rect: CGRect) {
     guard let context = UIGraphicsGetCurrentContext() else { return }
-    let halfSpan = Double(bounds.width / (2 * noteSpacing))
+    // The dial is an arc whose top touches the view's top edge. Distance along the arc keeps
+    // the note spacing, so the dial turns like a wheel as the pitch moves.
+    let radius = bounds.width * Self.curvature
+    guard radius > 0 else { return }
+    let halfSpan = Double(radius * asin(min(1, bounds.width / 2 / radius)) / noteSpacing)
     let first = Int(floor(position - halfSpan)) - 1
     let last = Int(ceil(position + halfSpan)) + 1
-    let attributes: [NSAttributedString.Key: Any] = [
-      .font: font, .foregroundColor: UIColor.secondaryLabel,
-    ]
-    for midi in first...last {
-      let text = PitchMonitor.noteName(for: midi) as NSString
-      let size = text.size(withAttributes: attributes)
-      let centerX = bounds.midX + (Double(midi) - position) * noteSpacing
-      text.draw(at: CGPoint(x: centerX - size.width / 2, y: 0), withAttributes: attributes)
+    let font = font
+    func turn(to value: Double, _ body: () -> Void) {
+      context.saveGState()
+      context.translateBy(x: bounds.midX, y: radius)
+      context.rotate(by: (value - position) * noteSpacing / radius)
+      body()
+      context.restoreGState()
     }
+    // One tick every 20 cents hangs from the rim, as thin and even as the original ruler.
     context.setFillColor(UIColor.secondaryLabel.cgColor)
     for tick in (first * 5)...(last * 5) {
       let major = tick.isMultiple(of: 5)
       let width: CGFloat = major ? 2 : 1
-      let height: CGFloat = major ? 32 : 18
-      let centerX = bounds.midX + (Double(tick) / 5 - position) * noteSpacing
-      context.fill(
-        CGRect(x: centerX - width / 2, y: bounds.height - height, width: width, height: height))
+      let height: CGFloat = major ? Self.tickAreaHeight : 16
+      turn(to: Double(tick) / 5) {
+        context.fill(CGRect(x: -width / 2, y: -radius, width: width, height: height))
+      }
+    }
+    for midi in first...last {
+      let attributes: [NSAttributedString.Key: Any] = [
+        .font: font, .foregroundColor: UIColor.secondaryLabel,
+      ]
+      let text = PitchMonitor.noteName(for: midi) as NSString
+      let size = text.size(withAttributes: attributes)
+      turn(to: Double(midi)) {
+        text.draw(
+          at: CGPoint(x: -size.width / 2, y: -radius + Self.tickAreaHeight + Self.labelGap),
+          withAttributes: attributes)
+      }
     }
   }
 }

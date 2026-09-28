@@ -4,19 +4,51 @@ import UIKit.UIGestureRecognizerSubclass
 
 struct KeyboardView: View {
   let controller: AppController
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
+  @ScaledMetric(relativeTo: .caption2) private var whiteWidth: CGFloat = 44
+  @State private var lastNotes: [Int] = []
+  @State private var latestNote: Int?
+  @State private var width: CGFloat = 0
 
   var body: some View {
-    VStack(spacing: 24) {
-      PianoSurface(controller: controller)
-        .frame(maxHeight: 220)
-        .accessibilityIdentifier("keyboard.keys")
-      if let error = controller.keyboard.errorMessage {
-        Text(error).foregroundStyle(.red).accessibilityIdentifier("keyboard.error")
-          .padding(.horizontal)
+    let compact = verticalSizeClass == .compact
+    VStack(spacing: 32) {
+      if !compact {
+        ReferenceToneDisplay(
+          notes: lastNotes, latest: latestNote,
+          isSounding: !controller.keyboard.pressedNotes.isEmpty)
+      }
+      VStack(spacing: 16) {
+        if let error = controller.keyboard.errorMessage {
+          ErrorNote(message: error, identifier: "keyboard.error").padding(.horizontal)
+        }
+        KeyboardOverview(
+          keyboard: controller.keyboard,
+          visibleFraction: width / (CGFloat(Self.whiteKeyCount) * whiteWidth)
+        ) { controller.scrollKeyboard(to: $0) }
+        // Keeps its upright proportions, and stops growing in landscape so it stays secondary.
+        .aspectRatio(362 / 30, contentMode: .fit)
+        .frame(maxWidth: 480)
+        .padding(.horizontal, 20)
+        PianoSurface(controller: controller)
+          .frame(height: 200)
+          .accessibilityIdentifier("keyboard.keys")
+          .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+          } action: {
+            width = $0
+          }
       }
     }
-    .padding(.vertical)
+    .padding(.vertical, compact ? 12 : 16)
+    .frame(maxHeight: .infinity)
+    .onChange(of: controller.keyboard.pressedNotes) { old, notes in
+      if let added = notes.subtracting(old).max() { latestNote = added }
+      if !notes.isEmpty { lastNotes = notes.sorted() }
+    }
   }
+
+  private static let whiteKeyCount = (36...95).filter { ![1, 3, 6, 8, 10].contains($0 % 12) }.count
 }
 
 private struct PianoSurface: UIViewRepresentable {
@@ -27,10 +59,11 @@ private struct PianoSurface: UIViewRepresentable {
   }
 
   func updateUIView(_ view: PianoScrollView, context: Context) {
-    guard view.piano.pressed != controller.keyboard.pressedNotes else { return }
-    view.piano.pressed = controller.keyboard.pressedNotes
+    view.follow(controller.keyboard.scrollPosition)
+    let pressed = controller.keyboard.pressedNotes
+    guard view.piano.pressed != pressed else { return }
+    view.piano.pressed = pressed
     view.piano.setNeedsLayout()
-    view.piano.setNeedsDisplay()
   }
 }
 
@@ -72,6 +105,14 @@ private final class PianoScrollView: UIScrollView, UIScrollViewDelegate {
     scrollViewDidScroll(self)
   }
 
+  /// Moves to a position chosen outside the scroll view, such as the overview.
+  func follow(_ position: Double) {
+    guard !isTracking, !isDecelerating, !isUpdatingLayout else { return }
+    let distance = contentSize.width - bounds.width
+    guard distance > 0, abs(contentOffset.x / distance - position) > 0.0005 else { return }
+    contentOffset = CGPoint(x: distance * position, y: 0)
+  }
+
   func scrollViewDidScroll(_ scrollView: UIScrollView) {
     guard !isUpdatingLayout else { return }
     let distance = contentSize.width - bounds.width
@@ -85,7 +126,14 @@ private final class PianoScrollView: UIScrollView, UIScrollViewDelegate {
 
 private final class PianoTouchView: UIView {
   let controller: AppController
-  var pressed: Set<Int> = []
+  var pressed: Set<Int> = [] {
+    didSet {
+      for octave in octaves {
+        octave.pressed = pressed.filter { note in octave.keys.contains { $0.midi == note } }
+      }
+    }
+  }
+  private var octaves: [PianoOctaveView] = []
   private var touches: [ObjectIdentifier: Int] = [:]
   private static var nextTouch = 0
   var whiteWidth: CGFloat {
@@ -102,10 +150,17 @@ private final class PianoTouchView: UIView {
     let touchGesture = PianoTouchGestureRecognizer()
     touchGesture.cancelsTouchesInView = false
     addGestureRecognizer(touchGesture)
+    // Separate octaves keep a key press from repainting the whole range.
+    let groups = Dictionary(grouping: controller.keyboard.keys) { $0.midi / 12 }
+    octaves = groups.keys.sorted().map { octave in
+      PianoOctaveView(keys: groups[octave] ?? []) { [weak self] key in
+        self?.rect(for: key) ?? .zero
+      }
+    }
+    octaves.forEach(addSubview)
     registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
       (view: PianoTouchView, _: UITraitCollection) in
       view.setNeedsLayout()
-      view.setNeedsDisplay()
       view.superview?.setNeedsLayout()
     }
   }
@@ -113,70 +168,21 @@ private final class PianoTouchView: UIView {
   required init?(coder: NSCoder) { nil }
 
   private func rect(for key: PianoKey) -> CGRect {
-    let blackWidth = whiteWidth * (30.0 / 44.0)
+    let blackWidth = whiteWidth * (32.0 / 44.0)
     let precedingWhites = controller.keyboard.keys.prefix { $0.midi < key.midi }
       .filter { !$0.isBlack }.count
     return CGRect(
       x: CGFloat(precedingWhites) * whiteWidth - (key.isBlack ? blackWidth / 2 : 0), y: 0,
       width: key.isBlack ? blackWidth : whiteWidth,
-      height: key.isBlack ? bounds.height * 0.62 : bounds.height)
-  }
-
-  override func draw(_ rect: CGRect) {
-    guard let context = UIGraphicsGetCurrentContext() else { return }
-    let keys = controller.keyboard.keys
-    for key in keys.filter({ !$0.isBlack }) + keys.filter({ $0.isBlack }) {
-      let keyFrame = self.rect(for: key).insetBy(dx: 0, dy: 1)
-      let isPressed = pressed.contains(key.midi)
-      let shadowOffset: CGFloat = 4
-      let travel: CGFloat = isPressed ? 3 : 0
-      let restingFrame = CGRect(
-        x: keyFrame.minX, y: keyFrame.minY,
-        width: keyFrame.width, height: keyFrame.height - shadowOffset)
-      let frame = restingFrame.offsetBy(dx: 0, dy: travel)
-
-      let surface = UIBezierPath(
-        roundedRect: frame, byRoundingCorners: [.bottomLeft, .bottomRight],
-        cornerRadii: CGSize(width: 5, height: 5))
-      context.saveGState()
-      context.clip(
-        to: CGRect(
-          x: restingFrame.minX, y: restingFrame.maxY - 5,
-          width: restingFrame.width, height: 5 + shadowOffset))
-      UIColor.black.withAlphaComponent(key.isBlack ? 0.35 : 0.16).setFill()
-      UIBezierPath(
-        roundedRect: restingFrame.offsetBy(dx: 0, dy: shadowOffset),
-        byRoundingCorners: [.bottomLeft, .bottomRight],
-        cornerRadii: CGSize(width: 5, height: 5)
-      ).fill()
-      context.restoreGState()
-
-      let surfaceBrightness: CGFloat =
-        key.isBlack
-        ? 0.16
-        : (isPressed ? 0.94 : 1)
-      UIColor(white: surfaceBrightness, alpha: 1).setFill()
-      surface.fill()
-
-      UIColor(white: key.isBlack ? 0.06 : 0.65, alpha: 1).setStroke()
-      surface.lineWidth = 0.5
-      surface.stroke()
-      if !key.isBlack {
-        let label = key.label
-        let attributes: [NSAttributedString.Key: Any] = [
-          .font: UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: traitCollection),
-          .foregroundColor: UIColor.darkGray,
-        ]
-        let size = (label as NSString).size(withAttributes: attributes)
-        (label as NSString).draw(
-          at: CGPoint(x: frame.midX - size.width / 2, y: frame.maxY - size.height - 12),
-          withAttributes: attributes)
-      }
-    }
+      height: key.isBlack ? bounds.height * 0.56 : bounds.height)
   }
 
   override func layoutSubviews() {
     super.layoutSubviews()
+    for octave in octaves {
+      octave.frame = octave.keys.filter { !$0.isBlack }.map(rect(for:))
+        .reduce(CGRect.null) { $0.union($1) }
+    }
     updateAccessibilityElements()
   }
 

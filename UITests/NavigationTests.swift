@@ -55,11 +55,16 @@ final class NavigationTests: XCTestCase {
 
   @MainActor
   private func assertMeterChoices(_ app: XCUIApplication) {
-    for meter in ["2/4", "3/4", "4/4", "6/8"] {
-      app.buttons["metronome.meter"].tap()
-      app.buttons[meter].tap()
-      XCTAssertEqual(app.buttons["metronome.meter"].value as? String, meter)
+    for meter in ["2", "3", "4", "5", "6"] {
+      app.segmentedControls["metronome.meter"].buttons[meter].tap()
+      XCTAssertEqual(selectedMeter(app), meter)
     }
+  }
+
+  @MainActor
+  private func selectedMeter(_ app: XCUIApplication) -> String? {
+    app.segmentedControls["metronome.meter"].buttons.allElementsBoundByIndex
+      .first { $0.isSelected }?.label
   }
 
   @MainActor
@@ -71,7 +76,7 @@ final class NavigationTests: XCTestCase {
     app.tabBars.buttons["메트로놈"].tap()
     XCTAssertEqual(toggle.label, "시작")
     XCTAssertEqual(bpm.label, "40")
-    XCTAssertEqual(app.buttons["metronome.meter"].value as? String, "6/8")
+    XCTAssertEqual(selectedMeter(app), "6")
     toggle.tap()
     XCUIDevice.shared.press(.home)
     app.activate()
@@ -81,7 +86,7 @@ final class NavigationTests: XCTestCase {
     app.launch()
     app.tabBars.buttons["메트로놈"].tap()
     XCTAssertEqual(bpm.label, "120")
-    XCTAssertEqual(app.buttons["metronome.meter"].value as? String, "4/4")
+    XCTAssertEqual(selectedMeter(app), "4")
     XCTAssertEqual(toggle.label, "시작")
   }
 

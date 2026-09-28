@@ -5,6 +5,7 @@ public enum Meter: String, CaseIterable, Sendable {
   case twoFour = "2/4"
   case threeFour = "3/4"
   case fourFour = "4/4"
+  case fiveFour = "5/4"
   case sixEight = "6/8"
 
   public var positions: Int {
@@ -12,6 +13,7 @@ public enum Meter: String, CaseIterable, Sendable {
     case .twoFour: 2
     case .threeFour: 3
     case .fourFour: 4
+    case .fiveFour: 5
     case .sixEight: 6
     }
   }

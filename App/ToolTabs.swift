@@ -17,6 +17,7 @@ struct ToolTabs: View {
         MetronomeView(controller: controller)
       }
     }
+    .tint(Theme.accent)
     .task {
       while !Task.isCancelled {
         try? await Task.sleep(for: .milliseconds(20))
