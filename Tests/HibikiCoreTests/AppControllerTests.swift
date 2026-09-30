@@ -46,6 +46,10 @@ struct AppControllerTests {
     #expect(!app.keepsScreenAwake)
     app.interruptionEnded(shouldResume: true)
     #expect(!app.keepsScreenAwake)
+    app.startMetronome()
+    #expect(app.keepsScreenAwake)
+    app.audioRouteChanged()
+    #expect(!app.keepsScreenAwake)
   }
   @Test func measuringTunerKeepsScreenAwakeOnlyWhileVisibleAndActive() {
     let input = TestPitchInput()
