@@ -40,5 +40,5 @@ Roberto가 FreePats용 SoundFont를 제작했습니다.
 - 원본 tar.bz2 SHA-256: `d243dc3e182a60df2a16e92828c1821cf3eb5748b45e2e2bdcfa9cf7af056026`
 - 원본 SF2 SHA-256: `8757076aecf80abdad1e8f8f6168370399b06f94481796986e6e75ceca09ad21`
 - 번들 SF2 SHA-256: `8608d746de7974c2354c62ff77ec31f1b912f402e38aa58a7bac5dac2926326d`
-- 재생성: `python3 scripts/trim-piano.py ORIGINAL.sf2 Sources/HibikiCore/Resources/YDP-GrandPiano-20160804.sf2`
+- 재생성: `python3 scripts/trim-piano.py ORIGINAL.sf2 Packages/HibikiCore/Sources/HibikiCore/Resources/YDP-GrandPiano-20160804.sf2`
 - SwiftPM 리소스 번들에 SF2 하나를 포함합니다. 다운로드 경로는 앱에 없습니다.
