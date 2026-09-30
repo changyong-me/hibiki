@@ -27,10 +27,9 @@ Bundle Identifier를 고유한 값으로 변경합니다. 자동 서명을 유�
 
 도구 버전은 `scripts/tool-versions.env`에 고정되어 있습니다.
 Xcode 27.0에 포함된 Swift 6.4와 swift-format을 사용합니다.
-SwiftLint 0.65.1 배포 파일은 SHA-256을 확인한 뒤 저장소의 `.tools`에 설치합니다.
+SwiftLint 0.65.1은 `Package.swift`에 고정한 SwiftLintPlugins로 실행합니다.
 
 ```sh
-scripts/bootstrap-tools.sh
 scripts/check.sh
 ```
 

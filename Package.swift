@@ -9,6 +9,7 @@ let package = Package(
     .package(url: "https://github.com/AudioKit/AudioKit", exact: "5.7.2"),
     .package(url: "https://github.com/AudioKit/SoundpipeAudioKit", exact: "5.7.4"),
     .package(url: "https://github.com/AudioKit/AudioKitEX", exact: "5.7.0"),
+    .package(url: "https://github.com/SimplyDanny/SwiftLintPlugins", exact: "0.65.1"),
   ],
   targets: [
     .target(

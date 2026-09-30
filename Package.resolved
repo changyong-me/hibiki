@@ -1,5 +1,5 @@
 {
-  "originHash" : "0966891d2f24f159fc391ae575d36b0a7394f4e3f70790211a2d86d7935e2f0d",
+  "originHash" : "d473487a5b69ecbb5d7c79aef08dc0778f89da6d4c2388b17c86ad05543b84da",
   "pins" : [
     {
       "identity" : "audiokit",
@@ -35,6 +35,15 @@
       "state" : {
         "revision" : "d8afd31b3710a0efd5f9ecb11f1169ca493795e9",
         "version" : "5.7.4"
+      }
+    },
+    {
+      "identity" : "swiftlintplugins",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/SimplyDanny/SwiftLintPlugins",
+      "state" : {
+        "revision" : "ef7d692fc6706e8f5628e26bcafaefa445c58a97",
+        "version" : "0.65.1"
       }
     },
     {

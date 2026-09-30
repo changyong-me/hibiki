@@ -3,8 +3,8 @@
 Apple SDK는 Xcode 및 Apple SDK 사용 조건을 따릅니다. 피치 모니터의 외부 패키지 고지는
 이 디렉터리와 앱 번들의 `ThirdPartyNotices.txt`에 보존합니다. 피아노 음원 고지도 앱 번들에 포함합니다.
 
-- SwiftLint 0.65.1: [배포본](https://github.com/realm/SwiftLint/releases/tag/0.65.1)의
-  portable_swiftlint.zip에 포함된 LICENSE를 `SwiftLint-0.65.1.txt`에 보존했습니다.
+- SwiftLint 0.65.1: [SwiftLintPlugins 0.65.1](https://github.com/SimplyDanny/SwiftLintPlugins/releases/tag/0.65.1)이
+  사용하는 [배포본](https://github.com/realm/SwiftLint/releases/tag/0.65.1)의 LICENSE를 `SwiftLint-0.65.1.txt`에 보존했습니다.
   MIT 허가문과 저작권 고지가 포함되어 있습니다.
 - swift-format 6.3.0: [603.0.0 태그](https://github.com/swiftlang/swift-format/blob/603.0.0/LICENSE.txt)의
   Apache License 2.0 및 Runtime Library Exception을 `swift-format-6.3.0.txt`에 보존했습니다.
