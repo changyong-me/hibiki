@@ -1,5 +1,6 @@
 included:
   - Hibiki
+  - HibikiTests
   - HibikiUITests
   - Packages/HibikiCore/Sources
   - Packages/HibikiCore/Tests

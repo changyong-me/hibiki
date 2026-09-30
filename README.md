@@ -33,9 +33,8 @@ SwiftLint 0.65.1은 루트의 도구 전용 `Package.swift`에 고정한 SwiftLi
 scripts/check.sh
 ```
 
-`check.sh`는 버전 확인, 포맷, 린트, 코어 패키지의 `swift test`,
-앱 빌드와 UI 테스트를 실행하는 `xcodebuild test`를 실행합니다.
-코어의 `#if os(iOS)` 오디오 세션 코드는 앱 빌드에서 컴파일만 확인합니다.
+`check.sh`는 버전 확인, 포맷, 린트 뒤 iOS 시뮬레이터에서 두 가지 `xcodebuild test`를
+실행합니다. 코어 패키지 테스트, 그리고 앱 빌드와 앱 단위 테스트 및 UI 테스트입니다.
 기본 테스트 장치는 iPhone 17 Pro / iOS 26.5입니다. 다른 설치된 장치는 다음과 같이
 지정할 수 있습니다.
 
@@ -44,11 +43,12 @@ HIBIKI_TEST_DESTINATION='platform=iOS Simulator,id=SIMULATOR-UUID' scripts/check
 ```
 
 작업 중에는 `swift test --package-path Packages/HibikiCore --filter AppControllerTests`로
-공개 제어 경계를 빠르게 검사합니다. CI는 없으며 `check.sh`가 유일한 검증입니다.
+공개 제어 경계를 Mac에서 빠르게 검사합니다. `#if os(iOS)` 테스트는 여기서 빠집니다.
+CI는 없으며 `check.sh`가 유일한 검증입니다.
 포맷을 적용하려면 다음 명령을 실행합니다.
 
 ```sh
-xcrun swift-format format --in-place --recursive Package.swift Hibiki HibikiUITests \
+xcrun swift-format format --in-place --recursive Package.swift Hibiki HibikiTests HibikiUITests \
   Packages/HibikiCore/Package.swift Packages/HibikiCore/Sources Packages/HibikiCore/Tests
 ```
 
@@ -56,6 +56,7 @@ xcrun swift-format format --in-place --recursive Package.swift Hibiki HibikiUITe
 
 ```
 Hibiki/                 앱 (SwiftUI 화면, 아이콘, Info.plist)
+HibikiTests/            앱 단위 테스트 (앱 호스트)
 HibikiUITests/          UI 테스트
 Packages/HibikiCore/    코어 패키지 (오디오, 상태, 테스트)
 Package.swift           도구 전용 (SwiftLintPlugins)

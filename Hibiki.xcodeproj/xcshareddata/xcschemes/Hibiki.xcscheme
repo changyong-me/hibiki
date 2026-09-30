@@ -12,6 +12,7 @@
       <EnvironmentVariable key="HIBIKI_PITCH_FIXTURE" value="denied" isEnabled="YES"/>
     </EnvironmentVariables>
     <Testables>
+      <TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="A20000000000000000000002" BuildableName="HibikiTests.xctest" BlueprintName="HibikiTests" ReferencedContainer="container:Hibiki.xcodeproj"/></TestableReference>
       <TestableReference skipped="NO"><BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="A20000000000000000000003" BuildableName="HibikiUITests.xctest" BlueprintName="HibikiUITests" ReferencedContainer="container:Hibiki.xcodeproj"/></TestableReference>
     </Testables>
   </TestAction>
