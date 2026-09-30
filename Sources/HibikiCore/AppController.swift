@@ -30,6 +30,9 @@ public final class AppController {
   public let keyboard: Keyboard
   public let metronome: Metronome
 
+  /// Practice keeps the screen on; each tool already stops when hidden, inactive, or interrupted.
+  public var keepsScreenAwake: Bool { metronome.isPlaying || pitch.isRunning }
+
   @ObservationIgnored private let tools: [Tool: any ToolController]
   @ObservationIgnored private let now: () -> TimeInterval
   @ObservationIgnored private let audioSession: AudioSession?

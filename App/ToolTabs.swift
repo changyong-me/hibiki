@@ -27,5 +27,8 @@ struct ToolTabs: View {
     .onChange(of: scenePhase, initial: true) { _, phase in
       controller.setActive(phase == .active)
     }
+    .onChange(of: controller.keepsScreenAwake, initial: true) { _, awake in
+      UIApplication.shared.isIdleTimerDisabled = awake
+    }
   }
 }
