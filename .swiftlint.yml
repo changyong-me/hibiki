@@ -1,8 +1,8 @@
 included:
-  - App
-  - Sources
-  - Tests
-  - UITests
+  - Hibiki
+  - HibikiUITests
+  - Packages/HibikiCore/Sources
+  - Packages/HibikiCore/Tests
 opt_in_rules:
   - weak_delegate
 # swift-format owns whitespace, layout, wrapping, and punctuation.
