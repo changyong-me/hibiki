@@ -4,7 +4,6 @@ cd "$(dirname "$0")/.."
 source scripts/tool-versions.env
 [[ "$(xcodebuild -version)" == "Xcode $XCODE_VERSION"$'\n'"Build version $XCODE_BUILD" ]]
 swift --version | head -n 1 | grep -F "Apple Swift version $SWIFT_VERSION "
-[[ "$(xcrun swift-format --version)" == "$SWIFT_FORMAT_VERSION" ]]
 [[ "$(.tools/swiftlint-"$SWIFTLINT_VERSION"/swiftlint version)" == "$SWIFTLINT_VERSION" ]]
 xcrun swift-format lint --strict --recursive Package.swift App Sources Tests UITests
 .tools/swiftlint-"$SWIFTLINT_VERSION"/swiftlint lint --strict

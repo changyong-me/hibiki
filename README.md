@@ -8,7 +8,7 @@
 
 ## 실행
 
-1. Xcode 26.6 (17F113)을 설치하고 `Hibiki.xcodeproj`를 엽니다.
+1. Xcode 27.0 (27A266a)을 설치하고 `Hibiki.xcodeproj`를 엽니다.
 2. `Hibiki` 스킴과 iOS 26 이상 아이폰 시뮬레이터를 선택합니다.
 3. Run(⌘R)을 실행합니다.
 
@@ -26,7 +26,7 @@ Bundle Identifier를 고유한 값으로 변경합니다. 자동 서명을 유�
 ## 검사
 
 도구 버전은 `scripts/tool-versions.env`에 고정되어 있습니다.
-Xcode 26.6에 포함된 Swift 6.3.3과 swift-format 6.3.0을 사용합니다.
+Xcode 27.0에 포함된 Swift 6.4와 swift-format을 사용합니다.
 SwiftLint 0.65.1 배포 파일은 SHA-256을 확인한 뒤 저장소의 `.tools`에 설치합니다.
 
 ```sh
@@ -44,7 +44,7 @@ HIBIKI_TEST_DESTINATION='platform=iOS Simulator,id=SIMULATOR-UUID' scripts/check
 ```
 
 작업 중에는 `swift build`와 `swift test --filter AppControllerTests`로 공개 제어 경계를
-빠르게 검사합니다. GitHub Actions의 PR 검사도 같은 스크립트를 사용합니다.
+빠르게 검사합니다. CI는 없으며 `check.sh`가 유일한 검증입니다.
 포맷을 적용하려면 다음 명령을 실행합니다.
 
 ```sh
