@@ -28,11 +28,6 @@ struct MetronomeView: View {
         }
       }
     }
-    .overlay(alignment: .bottom) {
-      if let error = controller.metronome.errorMessage {
-        ErrorNote(message: error, identifier: "metronome.error")
-      }
-    }
     .padding(.horizontal, 20)
     .padding(.vertical, 16)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -117,6 +112,10 @@ struct MetronomeView: View {
       }
       meterPicker
       toggle
+      // Below the button, so the note never sits on its accent fill.
+      if let error = controller.metronome.errorMessage {
+        ErrorNote(message: error, identifier: "metronome.error")
+      }
     }
   }
 
