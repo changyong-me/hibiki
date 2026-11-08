@@ -7,6 +7,9 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct PitchPCMTests {
+  /// Display latency is checked in audio time; wall-clock callback cost has its own loose limit.
+  private let callbackBudget = 0.05
+
   @Test(arguments: [44_100.0, 48_000.0])
   func continuousGlideProducesEvenPositionSteps(rate: Double) throws {
     for direction in [-1.0, 1.0] {
@@ -122,7 +125,7 @@ struct PitchPCMTests {
           worstProcessing = max(worstProcessing, processing)
           let error = abs(1200 * log2(max(app.pitch.frequency, 1) / frequency))
           if !app.pitch.isFaded, error <= 5, first == nil {
-            first = Double(frame) / rate + processing
+            first = Double(frame) / rate
           }
           if Double(frame) / rate >= 0.25 { worstError = max(worstError, error) }
         }
@@ -133,11 +136,13 @@ struct PitchPCMTests {
       app.setActive(false)
     }
     print(
-      "Sweep: worst measurement update incl. processing=\(worstLatency)s, error=\(worstError)c, callback=\(worstProcessing)s"
+      "Sweep: worst measurement update=\(worstLatency)s, error=\(worstError)c, callback=\(worstProcessing)s"
     )
+    #expect(worstProcessing <= callbackBudget, "Slowest callback: \(worstProcessing)s")
   }
 
   @Test func largePitchChangesAndHarmonicBassMeetTarget() throws {
+    var worstCost = 0.0
     for rate in [44_100.0, 48_000.0] {
       let input = PitchAudioInput(source: .pcm)
       var time = 0.0
@@ -150,10 +155,10 @@ struct PitchPCMTests {
           time += 512 / rate
           let began = ProcessInfo.processInfo.systemUptime
           input.receivePCM(buffer)
-          let cost = ProcessInfo.processInfo.systemUptime - began
+          worstCost = max(worstCost, ProcessInfo.processInfo.systemUptime - began)
           let error = abs(1200 * log2(max(app.pitch.frequency, 1) / frequency))
           if !app.pitch.isFaded, error <= 5, first == nil {
-            first = Double(frame + 512) / rate + cost
+            first = Double(frame + 512) / rate
           }
         }
         print("Harmonics \(rate)Hz \(frequency)Hz first=\(first ?? -1)")
@@ -161,6 +166,8 @@ struct PitchPCMTests {
         #expect(abs(1200 * log2(max(app.pitch.frequency, 1) / frequency)) <= 5)
       }
     }
+    print("Harmonics: slowest callback=\(worstCost)s")
+    #expect(worstCost <= callbackBudget, "Slowest callback: \(worstCost)s")
   }
 
   @Test func pcmNoiseAndSilenceExpireAndFormatChangesRecover() throws {
