@@ -147,6 +147,8 @@ final class NavigationTests: XCTestCase {
     XCTAssertTrue(app.staticTexts["pitch.note"].waitForExistence(timeout: 5))
     XCTAssertTrue(app.staticTexts["pitch.note"].wait(for: \.label, toEqual: "A4", timeout: 5))
     XCTAssertEqual(app.staticTexts["pitch.frequency"].label, "440.0 Hz")
+    let ruler = app.descendants(matching: .any)["pitch.ruler"]
+    XCTAssertEqual(ruler.value as? String, "A4, 0센트")
     app.tabBars.buttons["건반"].tap()
     app.tabBars.buttons["튜너"].tap()
     XCTAssertTrue(app.staticTexts["pitch.note"].wait(for: \.label, toEqual: "A4", timeout: 5))
