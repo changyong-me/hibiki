@@ -29,6 +29,9 @@ public final class PianoAudioOutput {
 
   func stopAll() { commands.stop { [engine] in engine.stopAll() } }
 
+  /// Stops the engine the way a configuration change does, outside the app's own pause.
+  func stopAsSystem() { commands.work.sync { engine.stopAsSystem() } }
+
   /// Captures the real sampler output for controlled offline verification.
   public func render(seconds: Double) throws -> [Float] {
     guard commands.offline else { throw CocoaError(.featureUnsupported) }

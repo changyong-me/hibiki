@@ -1,7 +1,8 @@
 import AVFoundation
 import Foundation
-import HibikiCore
 import Testing
+
+@testable import HibikiCore
 
 @MainActor
 struct KeyboardTests {
@@ -19,6 +20,37 @@ struct KeyboardTests {
     let attackEnergy = samples.prefix(4800).reduce(0.0) { $0 + Double($1 * $1) }
     let tailEnergy = samples.suffix(4800).reduce(0.0) { $0 + Double($1 * $1) }
     #expect(tailEnergy < attackEnergy * 0.25, "Piano decay must survive a tool switch")
+  }
+
+  enum SystemStop: CaseIterable { case whileRunning, thenAppStops, whileAppPaused }
+
+  @Test(arguments: SystemStop.allCases)
+  func systemEngineStopReloadsPianoTimbre(_ stop: SystemStop) throws {
+    let output = try PianoAudioOutput(offline: true)
+    let app = AppController(keyboardOutput: output)
+    app.setActive(true)
+    app.select(.keyboard)
+    if stop == .whileAppPaused { app.select(.pitchMonitor) }
+    output.stopAsSystem()
+    switch stop {
+    case .whileRunning: break
+    case .thenAppStops:
+      app.setActive(false)
+      app.setActive(true)
+    case .whileAppPaused: app.select(.keyboard)
+    }
+    app.pressKey(69, touch: 1)
+    let samples = try output.render(seconds: 0.35)
+    let measured = frequency(samples: Array(samples.suffix(12000)), expected: 440)
+    let cents = 1200 * log2(measured / 440)
+    let fundamental = magnitude(samples, at: measured)
+    let overtone = (2...6).reduce(0.0) { $0 + magnitude(samples, at: Double($1) * measured) }
+    print(
+      "Piano A4 after system stop: \(measured)Hz (\(cents)c), overtones/f \(overtone / fundamental)"
+    )
+    #expect(abs(cents) <= 2, "A4 after system stop: \(measured)Hz")
+    // The sampler's fallback is a pure sine without overtones.
+    #expect(overtone > fundamental * 0.01, "A4 after system stop lost its piano overtones")
   }
 
   @Test func keyboardRangeAndScrollBelongToTheSession() {
@@ -124,7 +156,10 @@ struct KeyboardTests {
       let cents = 1200 * log2(measured / expected)
       worst = max(worst, abs(cents))
       #expect(abs(cents) < 25, "MIDI \(midi): \(measured)Hz, \(cents)c")
-      if midi == 69 { print("Piano A4: \(measured)Hz (\(cents)c)") }
+      if midi == 69 {
+        print("Piano A4: \(measured)Hz (\(cents)c)")
+        #expect(abs(cents) <= 2, "A4: \(measured)Hz, \(cents)c")
+      }
       app.releaseKey(touch: 1)
     }
     print("Piano sweep C2–B6: maximum tuning deviation \(worst)c")

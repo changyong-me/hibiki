@@ -69,6 +69,27 @@ struct AppControllerTests {
     app.interruptionEnded(shouldResume: true)
     #expect(app.keepsScreenAwake)
   }
+  @Test func returningToForegroundRecoversFromAnInterruptionThatNeverEnded() throws {
+    let input = TestPitchInput()
+    let piano = try PianoAudioOutput(offline: true)
+    let app = AppController(
+      pitchInput: input, keyboardOutput: piano,
+      metronomeOutput: try MetronomeAudioOutput(offline: true))
+    app.setActive(true)
+    app.interruptionBegan()
+    app.setActive(false)
+    app.setActive(true)
+    #expect(input.isRunning)
+    app.select(.keyboard)
+    app.pressKey(69, touch: 1)
+    #expect(app.keyboard.pressedNotes == [69])
+    #expect(try piano.render(seconds: 0.1).contains { abs($0) > 0.001 })
+    app.releaseKey(touch: 1)
+    app.select(.metronome)
+    app.startMetronome()
+    #expect(app.metronome.isPlaying)
+    #expect(app.metronome.errorMessage == nil)
+  }
   @Test func deniedMicrophoneDoesNotKeepScreenAwake() {
     let input = TestPitchInput()
     input.permission = .denied

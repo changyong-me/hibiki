@@ -26,7 +26,9 @@ struct PitchMonitorView: View {
   private var measurement: some View {
     // The dial arches over the reading like a gauge.
     VStack(spacing: 40) {
-      PitchRuler(position: pitch.position, isFaded: pitch.isFaded)
+      PitchRuler(
+        position: pitch.position, noteName: pitch.noteName, cents: pitch.cents,
+        isFaded: pitch.isFaded)
       HeroReading { size in
         hero(size: size)
       } caption: {
@@ -68,6 +70,8 @@ struct PitchMonitorView: View {
 
 private struct PitchRuler: View {
   let position: Double
+  let noteName: String
+  let cents: Double
   let isFaded: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var scenePhase
@@ -75,9 +79,6 @@ private struct PitchRuler: View {
   @State private var width: CGFloat = 0
 
   var body: some View {
-    let halfSpan = Double(width / (2 * noteSpacing))
-    let firstNote = Int(floor(position - halfSpan)) - 1
-    let lastNote = Int(ceil(position + halfSpan)) + 1
     VStack(spacing: 6) {
       PointerTriangle()
         .fill(isFaded ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.primary))
@@ -104,11 +105,17 @@ private struct PitchRuler: View {
     .padding(.bottom, -PitchRulerCanvas.sag(forWidth: width))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("음높이 눈금")
-    .accessibilityValue(
-      (firstNote...lastNote)
-        .filter { abs(Double($0) - position) <= halfSpan }
-        .map { PitchMonitor.noteName(for: $0) }
-        .joined(separator: ", "))
+    .accessibilityValue(accessibilityValue)
+    .accessibilityAddTraits(.updatesFrequently)
+    .accessibilityIdentifier("pitch.ruler")
+  }
+
+  /// VoiceOver reads the deviation the dial shows; the screen itself stays free of numbers.
+  private var accessibilityValue: String {
+    guard !isFaded else { return "소리 없음" }
+    let rounded = Int(cents.rounded())
+    if rounded == 0 { return "\(noteName), 0센트" }
+    return "\(noteName), \(abs(rounded))센트 \(rounded > 0 ? "높음" : "낮음")"
   }
 }
 

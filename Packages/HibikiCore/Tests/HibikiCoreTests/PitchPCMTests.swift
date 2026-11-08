@@ -7,6 +7,10 @@ import Testing
 @MainActor
 @Suite(.serialized)
 struct PitchPCMTests {
+  /// Display latency is checked in audio time. Wall-clock analysis cost is checked as a share
+  /// of the audio it covers, so one preempted callback on a busy machine does not fail a test.
+  private let realTimeBudget = 0.5
+
   @Test(arguments: [44_100.0, 48_000.0])
   func continuousGlideProducesEvenPositionSteps(rate: Double) throws {
     for direction in [-1.0, 1.0] {
@@ -101,6 +105,8 @@ struct PitchPCMTests {
     var worstLatency = 0.0
     var worstError = 0.0
     var worstProcessing = 0.0
+    var totalProcessing = 0.0
+    var totalAudio = 0.0
     for rate in [44_100.0, 48_000.0] {
       let input = PitchAudioInput(source: .pcm)
       var time = 0.0
@@ -120,9 +126,11 @@ struct PitchPCMTests {
           input.receivePCM(buffer)
           let processing = ProcessInfo.processInfo.systemUptime - began
           worstProcessing = max(worstProcessing, processing)
+          totalProcessing += processing
+          totalAudio += Double(buffer.frameLength) / rate
           let error = abs(1200 * log2(max(app.pitch.frequency, 1) / frequency))
           if !app.pitch.isFaded, error <= 5, first == nil {
-            first = Double(frame) / rate + processing
+            first = Double(frame) / rate
           }
           if Double(frame) / rate >= 0.25 { worstError = max(worstError, error) }
         }
@@ -132,12 +140,16 @@ struct PitchPCMTests {
       }
       app.setActive(false)
     }
+    let load = totalProcessing / totalAudio
     print(
-      "Sweep: worst measurement update incl. processing=\(worstLatency)s, error=\(worstError)c, callback=\(worstProcessing)s"
+      "Sweep: worst measurement update=\(worstLatency)s, error=\(worstError)c, callback=\(worstProcessing)s, load=\(load)"
     )
+    #expect(load <= realTimeBudget, "Analysis took \(load) of real time")
   }
 
   @Test func largePitchChangesAndHarmonicBassMeetTarget() throws {
+    var totalCost = 0.0
+    var totalAudio = 0.0
     for rate in [44_100.0, 48_000.0] {
       let input = PitchAudioInput(source: .pcm)
       var time = 0.0
@@ -150,10 +162,11 @@ struct PitchPCMTests {
           time += 512 / rate
           let began = ProcessInfo.processInfo.systemUptime
           input.receivePCM(buffer)
-          let cost = ProcessInfo.processInfo.systemUptime - began
+          totalCost += ProcessInfo.processInfo.systemUptime - began
+          totalAudio += 512 / rate
           let error = abs(1200 * log2(max(app.pitch.frequency, 1) / frequency))
           if !app.pitch.isFaded, error <= 5, first == nil {
-            first = Double(frame + 512) / rate + cost
+            first = Double(frame + 512) / rate
           }
         }
         print("Harmonics \(rate)Hz \(frequency)Hz first=\(first ?? -1)")
@@ -161,6 +174,9 @@ struct PitchPCMTests {
         #expect(abs(1200 * log2(max(app.pitch.frequency, 1) / frequency)) <= 5)
       }
     }
+    let load = totalCost / totalAudio
+    print("Harmonics: load=\(load)")
+    #expect(load <= realTimeBudget, "Analysis took \(load) of real time")
   }
 
   @Test func pcmNoiseAndSilenceExpireAndFormatChangesRecover() throws {
