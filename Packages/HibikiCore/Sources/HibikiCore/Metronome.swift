@@ -94,7 +94,10 @@ public final class Metronome: ToolController {
   public func receive(_ event: ToolEvent, at time: TimeInterval) {
     switch event {
     case .selectionChanged(let value): selected = value
-    case .activityChanged(let value): active = value
+    case .activityChanged(let value):
+      active = value
+      // Returning to the foreground retries even if the system never ends the interruption.
+      if value { interrupted = false }
     case .interruptionBegan: interrupted = true
     case .interruptionEnded: interrupted = false
     case .audioRouteChanged: stop(releaseSession: true)
