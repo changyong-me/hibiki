@@ -29,7 +29,7 @@ public final class PianoAudioOutput {
 
   func stopAll() { commands.stop { [engine] in engine.stopAll() } }
 
-  /// Stops the engine the way the system does, outside the app's own pause.
+  /// Stops the engine the way a configuration change does, outside the app's own pause.
   func stopAsSystem() { commands.work.sync { engine.stopAsSystem() } }
 
   /// Captures the real sampler output for controlled offline verification.

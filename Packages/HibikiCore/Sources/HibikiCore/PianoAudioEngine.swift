@@ -10,6 +10,7 @@ final class PianoAudioEngine: @unchecked Sendable {
   private let bank: URL
   /// Only the app's own pause keeps the SoundFont; any other stop leaves a sine wave.
   private var pausedByApp = true
+  private var configurationObserver: (any NSObjectProtocol)?
 
   init(offline: Bool, work: AudioWorkQueue) throws {
     self.offline = offline
@@ -27,6 +28,19 @@ final class PianoAudioEngine: @unchecked Sendable {
       try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
     }
     engine.prepare()
+    // A configuration change stops the engine even while the app has it paused.
+    configurationObserver = NotificationCenter.default.addObserver(
+      forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+    ) { [weak self] _ in
+      guard let self else { return }
+      work.submit { self.pausedByApp = false }
+    }
+  }
+
+  deinit {
+    if let configurationObserver {
+      NotificationCenter.default.removeObserver(configurationObserver)
+    }
   }
 
   private func loadPiano() throws {
@@ -82,8 +96,11 @@ final class PianoAudioEngine: @unchecked Sendable {
     AudioUnitReset(sampler.audioUnit, kAudioUnitScope_Global, 0)
   }
 
-  /// Stops the engine the way the system does, outside the app's own pause.
-  func stopAsSystem() { engine.stop() }
+  /// Stops the engine the way a configuration change does, outside the app's own pause.
+  func stopAsSystem() {
+    engine.stop()
+    NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
+  }
 
   /// Captures the real sampler output for controlled offline verification.
   func render(seconds: Double) throws -> [Float] {

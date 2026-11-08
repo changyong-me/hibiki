@@ -22,16 +22,22 @@ struct KeyboardTests {
     #expect(tailEnergy < attackEnergy * 0.25, "Piano decay must survive a tool switch")
   }
 
-  @Test(arguments: [false, true])
-  func systemEngineStopReloadsPianoTimbre(appStopsAfterwards: Bool) throws {
+  enum SystemStop: CaseIterable { case whileRunning, thenAppStops, whileAppPaused }
+
+  @Test(arguments: SystemStop.allCases)
+  func systemEngineStopReloadsPianoTimbre(_ stop: SystemStop) throws {
     let output = try PianoAudioOutput(offline: true)
     let app = AppController(keyboardOutput: output)
     app.setActive(true)
     app.select(.keyboard)
+    if stop == .whileAppPaused { app.select(.pitchMonitor) }
     output.stopAsSystem()
-    if appStopsAfterwards {
+    switch stop {
+    case .whileRunning: break
+    case .thenAppStops:
       app.setActive(false)
       app.setActive(true)
+    case .whileAppPaused: app.select(.keyboard)
     }
     app.pressKey(69, touch: 1)
     let samples = try output.render(seconds: 0.35)
