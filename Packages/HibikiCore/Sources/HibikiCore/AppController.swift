@@ -37,27 +37,23 @@ public final class AppController {
   @ObservationIgnored private let now: () -> TimeInterval
   @ObservationIgnored private let audioSession: AudioSession?
 
-  /// Inject audio-backed tools and a monotonic clock at the composition root.
+  /// Inject audio and a monotonic clock at the composition root.
   public init(
-    tools: [Tool: any ToolController] = [:],
     pitchInput: (any PitchInput)? = nil,
     keyboardOutput: PianoAudioOutput? = nil,
     metronomeOutput: MetronomeAudioOutput? = nil,
     audioSession: AudioSession? = nil,
     now: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
   ) {
-    pitch = tools[.pitchMonitor] as? PitchMonitor ?? PitchMonitor(input: pitchInput, now: now)
-    keyboard = tools[.keyboard] as? Keyboard ?? Keyboard(output: keyboardOutput)
-    metronome = tools[.metronome] as? Metronome ?? Metronome(output: metronomeOutput)
-    var connectedTools = tools
-    if connectedTools[.metronome] == nil { connectedTools[.metronome] = metronome }
-    if connectedTools[.keyboard] == nil { connectedTools[.keyboard] = keyboard }
-    if connectedTools[.pitchMonitor] == nil { connectedTools[.pitchMonitor] = pitch }
-    self.tools = connectedTools
+    pitch = PitchMonitor(input: pitchInput, now: now)
+    keyboard = Keyboard(output: keyboardOutput)
+    metronome = Metronome(output: metronomeOutput)
+    tools = [.pitchMonitor: pitch, .keyboard: keyboard, .metronome: metronome]
     self.now = now
     self.audioSession = audioSession
+
     let time = now()
-    for (tool, controller) in connectedTools {
+    for (tool, controller) in tools {
       controller.receive(.activityChanged(isActive: false), at: time)
       controller.receive(.selectionChanged(isSelected: tool == selectedTool), at: time)
     }
@@ -65,13 +61,12 @@ public final class AppController {
 
   public func select(_ tool: Tool) {
     guard tool != selectedTool else { return }
-    let prepareOutputFirst =
-      isActive && audioSession != nil
-      && tool != .pitchMonitor
+    let prepareOutputFirst = isActive && audioSession != nil && tool != .pitchMonitor
     let change = {
       let time = self.now()
       let previous = self.selectedTool
       self.selectedTool = tool
+
       if prepareOutputFirst {
         self.tools[tool]?.receive(.selectionChanged(isSelected: true), at: time)
         self.tools[previous]?.receive(.selectionChanged(isSelected: false), at: time)
@@ -80,6 +75,7 @@ public final class AppController {
         self.tools[tool]?.receive(.selectionChanged(isSelected: true), at: time)
       }
     }
+
     if isActive, let audioSession { audioSession.handoff(change) } else { change() }
   }
 
@@ -100,22 +96,6 @@ public final class AppController {
   public func audioRouteChanged() {
     broadcast(.audioRouteChanged)
   }
-
-  public func pressKey(_ midi: Int, touch: Int) { keyboard.press(midi, touch: touch) }
-
-  public func releaseKey(touch: Int) { keyboard.release(touch: touch) }
-
-  public func scrollKeyboard(to position: Double) { keyboard.scroll(to: position) }
-
-  public func setMetronomeBPM(_ text: String) -> Bool { metronome.setBPM(text) }
-
-  public func adjustMetronomeBPM(by delta: Int) { metronome.adjustBPM(by: delta) }
-
-  public func setMetronomeMeter(_ meter: Meter) { metronome.setMeter(meter) }
-
-  public func startMetronome() { metronome.start() }
-
-  public func stopMetronome() { metronome.stop() }
 
   public func advanceTime() {
     pitch.refresh()

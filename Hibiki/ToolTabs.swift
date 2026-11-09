@@ -11,10 +11,10 @@ struct ToolTabs: View {
         PitchMonitorView(pitch: controller.pitch)
       }
       Tab("건반", systemImage: "pianokeys", value: Tool.keyboard) {
-        KeyboardView(controller: controller)
+        KeyboardView(keyboard: controller.keyboard)
       }
       Tab("메트로놈", systemImage: "metronome", value: Tool.metronome) {
-        MetronomeView(controller: controller)
+        MetronomeView(metronome: controller.metronome)
       }
     }
     .tint(Theme.accent)

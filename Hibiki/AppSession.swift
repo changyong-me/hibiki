@@ -32,6 +32,7 @@ final class AppSession {
   @MainActor
   private final class PreviewPitchInput: PitchInput {
     let fixture: String
+    var onFailure: (@MainActor () -> Void)?
     var permission: MicrophonePermission { fixture == "denied" ? .denied : .granted }
     init(fixture: String) { self.fixture = fixture }
     func requestPermission() async -> MicrophonePermission { permission }

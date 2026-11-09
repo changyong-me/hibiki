@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit.UIGestureRecognizerSubclass
 
 struct KeyboardView: View {
-  let controller: AppController
+  let keyboard: Keyboard
   @Environment(\.verticalSizeClass) private var verticalSizeClass
   @ScaledMetric(relativeTo: .caption2) private var whiteWidth: CGFloat = 44
   @State private var lastNotes: [Int] = []
@@ -16,21 +16,21 @@ struct KeyboardView: View {
       if !compact {
         ReferenceToneDisplay(
           notes: lastNotes, latest: latestNote,
-          isSounding: !controller.keyboard.pressedNotes.isEmpty)
+          isSounding: !keyboard.pressedNotes.isEmpty)
       }
       VStack(spacing: 16) {
-        if let error = controller.keyboard.errorMessage {
+        if let error = keyboard.errorMessage {
           ErrorNote(message: error, identifier: "keyboard.error").padding(.horizontal)
         }
         KeyboardOverview(
-          keyboard: controller.keyboard,
+          keyboard: keyboard,
           visibleFraction: width / (CGFloat(Self.whiteKeyCount) * whiteWidth)
-        ) { controller.scrollKeyboard(to: $0) }
+        ) { keyboard.scroll(to: $0) }
         // Keeps its upright proportions, and stops growing in landscape so it stays secondary.
         .aspectRatio(362 / 30, contentMode: .fit)
         .frame(maxWidth: 480)
         .padding(.horizontal, 20)
-        PianoSurface(controller: controller)
+        PianoSurface(keyboard: keyboard)
           .frame(height: 200)
           .accessibilityIdentifier("keyboard.keys")
           .onGeometryChange(for: CGFloat.self) {
@@ -42,25 +42,27 @@ struct KeyboardView: View {
     }
     .padding(.vertical, compact ? 12 : 16)
     .frame(maxHeight: .infinity)
-    .onChange(of: controller.keyboard.pressedNotes) { old, notes in
+    .onChange(of: keyboard.pressedNotes) { old, notes in
       if let added = notes.subtracting(old).max() { latestNote = added }
       if !notes.isEmpty { lastNotes = notes.sorted() }
     }
   }
 
-  private static let whiteKeyCount = (36...95).filter { ![1, 3, 6, 8, 10].contains($0 % 12) }.count
+  private static let whiteKeyCount = Keyboard.midiRange.filter {
+    ![1, 3, 6, 8, 10].contains($0 % 12)
+  }.count
 }
 
 private struct PianoSurface: UIViewRepresentable {
-  let controller: AppController
+  let keyboard: Keyboard
 
   func makeUIView(context: Context) -> PianoScrollView {
-    PianoScrollView(controller: controller)
+    PianoScrollView(keyboard: keyboard)
   }
 
   func updateUIView(_ view: PianoScrollView, context: Context) {
-    view.follow(controller.keyboard.scrollPosition)
-    let pressed = controller.keyboard.pressedNotes
+    view.follow(keyboard.scrollPosition)
+    let pressed = keyboard.pressedNotes
     guard view.piano.pressed != pressed else { return }
     view.piano.pressed = pressed
     view.piano.setNeedsLayout()
@@ -68,14 +70,14 @@ private struct PianoSurface: UIViewRepresentable {
 }
 
 private final class PianoScrollView: UIScrollView, UIScrollViewDelegate {
-  let controller: AppController
+  let keyboard: Keyboard
   let piano: PianoTouchView
   private var previousSize = CGSize.zero
   private var isUpdatingLayout = false
 
-  init(controller: AppController) {
-    self.controller = controller
-    piano = PianoTouchView(controller: controller)
+  init(keyboard: Keyboard) {
+    self.keyboard = keyboard
+    piano = PianoTouchView(keyboard: keyboard)
     super.init(frame: .zero)
     delegate = self
     showsHorizontalScrollIndicator = false
@@ -91,11 +93,11 @@ private final class PianoScrollView: UIScrollView, UIScrollViewDelegate {
   override func layoutSubviews() {
     super.layoutSubviews()
     guard bounds.width > 0, bounds.height > 0 else { return }
-    let width = CGFloat(controller.keyboard.keys.filter { !$0.isBlack }.count) * piano.whiteWidth
+    let width = CGFloat(keyboard.keys.filter { !$0.isBlack }.count) * piano.whiteWidth
     let size = CGSize(width: width, height: bounds.height)
     let needsPosition = size != contentSize || bounds.size != previousSize
     guard needsPosition else { return }
-    let position = controller.keyboard.scrollPosition
+    let position = keyboard.scrollPosition
     isUpdatingLayout = true
     piano.frame = CGRect(origin: .zero, size: size)
     contentSize = size
@@ -118,14 +120,14 @@ private final class PianoScrollView: UIScrollView, UIScrollViewDelegate {
     let distance = contentSize.width - bounds.width
     guard distance > 0 else { return }
     let position = min(1, max(0, contentOffset.x / distance))
-    controller.scrollKeyboard(to: position)
+    keyboard.scroll(to: position)
     accessibilityValue = "\(Int((position * 100).rounded()))%"
     piano.updateAccessibilityElements()
   }
 }
 
 private final class PianoTouchView: UIView {
-  let controller: AppController
+  let keyboard: Keyboard
   var pressed: Set<Int> = [] {
     didSet {
       for octave in octaves {
@@ -140,8 +142,8 @@ private final class PianoTouchView: UIView {
     UIFontMetrics(forTextStyle: .caption2).scaledValue(for: 44, compatibleWith: traitCollection)
   }
 
-  init(controller: AppController) {
-    self.controller = controller
+  init(keyboard: Keyboard) {
+    self.keyboard = keyboard
     super.init(frame: .zero)
     isOpaque = false
     backgroundColor = .clear
@@ -151,7 +153,7 @@ private final class PianoTouchView: UIView {
     touchGesture.cancelsTouchesInView = false
     addGestureRecognizer(touchGesture)
     // Separate octaves keep a key press from repainting the whole range.
-    let groups = Dictionary(grouping: controller.keyboard.keys) { $0.midi / 12 }
+    let groups = Dictionary(grouping: keyboard.keys) { $0.midi / 12 }
     octaves = groups.keys.sorted().map { octave in
       PianoOctaveView(keys: groups[octave] ?? []) { [weak self] key in
         self?.rect(for: key) ?? .zero
@@ -169,7 +171,7 @@ private final class PianoTouchView: UIView {
 
   private func rect(for key: PianoKey) -> CGRect {
     let blackWidth = whiteWidth * (32.0 / 44.0)
-    let precedingWhites = controller.keyboard.keys.prefix { $0.midi < key.midi }
+    let precedingWhites = keyboard.keys.prefix { $0.midi < key.midi }
       .filter { !$0.isBlack }.count
     return CGRect(
       x: CGFloat(precedingWhites) * whiteWidth - (key.isBlack ? blackWidth / 2 : 0), y: 0,
@@ -188,7 +190,7 @@ private final class PianoTouchView: UIView {
 
   func updateAccessibilityElements() {
     let visibleBounds = superview.map { convert($0.bounds, from: $0) } ?? bounds
-    accessibilityElements = controller.keyboard.keys.compactMap { key -> UIAccessibilityElement? in
+    accessibilityElements = keyboard.keys.compactMap { key -> UIAccessibilityElement? in
       let frame = rect(for: key).intersection(visibleBounds)
       guard !frame.isNull, frame.width > 10 else { return nil }
       let element = PianoAccessibilityKey(accessibilityContainer: self)
@@ -207,10 +209,10 @@ private final class PianoTouchView: UIView {
         guard let self else { return }
         Self.nextTouch += 1
         let token = Self.nextTouch
-        self.controller.pressKey(key.midi, touch: token)
+        self.keyboard.press(key.midi, touch: token)
         Task { @MainActor [weak self] in
           try? await Task.sleep(for: .milliseconds(300))
-          self?.controller.releaseKey(touch: token)
+          self?.keyboard.release(touch: token)
         }
       }
       return element
@@ -220,20 +222,20 @@ private final class PianoTouchView: UIView {
   func beginTouches(_ touches: Set<UITouch>) {
     for touch in touches {
       let point = touch.location(in: self)
-      let keys = controller.keyboard.keys
+      let keys = keyboard.keys
       let key = (keys.filter { $0.isBlack } + keys.filter { !$0.isBlack })
         .first { rect(for: $0).contains(point) }
       guard let key else { continue }
       Self.nextTouch += 1
       self.touches[ObjectIdentifier(touch)] = Self.nextTouch
-      controller.pressKey(key.midi, touch: Self.nextTouch)
+      keyboard.press(key.midi, touch: Self.nextTouch)
     }
   }
 
   func endTouches(_ touches: Set<UITouch>) {
     for touch in touches {
       if let token = self.touches.removeValue(forKey: ObjectIdentifier(touch)) {
-        controller.releaseKey(touch: token)
+        keyboard.release(touch: token)
       }
     }
   }

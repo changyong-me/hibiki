@@ -28,36 +28,35 @@ public final class Metronome: ToolController {
   public private(set) var position: Int?
   public private(set) var errorMessage: String?
   @ObservationIgnored private let output: MetronomeAudioOutput?
-  private var selected = false
-  private var active = false
-  private var interrupted = false
+  @ObservationIgnored private var selected = false
+  @ObservationIgnored private var active = false
+  @ObservationIgnored private var interrupted = false
+
+  public static let bpmRange = 40...200
 
   init(output: MetronomeAudioOutput?) {
     self.output = output
     output?.onFailure = { [weak self] in self?.failed() }
   }
 
-  func setBPM(_ text: String) -> Bool {
-    guard let value = Int(text.trimmingCharacters(in: .whitespaces)), (40...200).contains(value)
-    else { return false }
-    guard value != bpm else { return true }
+  /// Values outside the range settle on its nearest end.
+  public func setBPM(_ value: Int) {
+    let value = min(Self.bpmRange.upperBound, max(Self.bpmRange.lowerBound, value))
+    guard value != bpm else { return }
     bpm = value
     output?.setBPM(value)
     refresh()
-    return true
   }
 
-  func adjustBPM(by delta: Int) {
-    _ = setBPM(String(bpm + min(200, max(-200, delta))))
-  }
-
-  func setMeter(_ value: Meter) {
+  public func setMeter(_ value: Meter) {
     guard value != meter else { return }
     meter = value
     if isPlaying { start(restart: true) }
   }
 
-  func start(restart: Bool = false) {
+  public func start() { start(restart: false) }
+
+  private func start(restart: Bool) {
     guard selected, active, !interrupted, !isPlaying || restart else { return }
     do {
       guard let output else { throw CocoaError(.fileNoSuchFile) }
@@ -70,12 +69,9 @@ public final class Metronome: ToolController {
     }
   }
 
-  private func failed() {
-    stop(releaseSession: true)
-    errorMessage = "메트로놈 소리를 재생할 수 없습니다."
-  }
+  public func stop() { stop(releaseSession: false) }
 
-  func stop(releaseSession: Bool = false) {
+  private func stop(releaseSession: Bool) {
     if selected, active, !interrupted, !releaseSession {
       output?.silence()
     } else {
@@ -83,6 +79,11 @@ public final class Metronome: ToolController {
     }
     isPlaying = false
     position = nil
+  }
+
+  private func failed() {
+    stop(releaseSession: true)
+    errorMessage = "메트로놈 소리를 재생할 수 없습니다."
   }
 
   func refresh() {
@@ -102,10 +103,12 @@ public final class Metronome: ToolController {
     case .interruptionEnded: interrupted = false
     case .audioRouteChanged: stop(releaseSession: true)
     }
+
     guard selected, active, !interrupted else {
       stop()
       return
     }
+
     do {
       try output?.prepare()
       errorMessage = nil

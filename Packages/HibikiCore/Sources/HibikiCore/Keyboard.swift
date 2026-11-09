@@ -5,18 +5,15 @@ public struct PianoKey: Identifiable, Sendable {
   public let midi: Int
   public var id: Int { midi }
   public var isBlack: Bool { [1, 3, 6, 8, 10].contains(midi % 12) }
-  public var label: String {
-    let names = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]
-    return "\(names[midi % 12])\(midi / 12 - 1)"
-  }
+  public var label: String { PitchMonitor.noteName(for: midi) }
 }
 
 @MainActor
 @Observable
 public final class Keyboard: ToolController {
-  public let keys = (36...95).map { PianoKey(midi: $0) }
+  public static let midiRange = 36...95
+  public let keys = midiRange.map { PianoKey(midi: $0) }
   public private(set) var scrollPosition = 0.5
-
   public private(set) var pressedNotes: Set<Int> = []
   public private(set) var errorMessage: String?
   @ObservationIgnored private let output: PianoAudioOutput?
@@ -30,8 +27,8 @@ public final class Keyboard: ToolController {
     output?.onFailure = { [weak self] in self?.failed() }
   }
 
-  func press(_ midi: Int, touch: Int) {
-    guard selected, active, !interrupted, (36...95).contains(midi), touches[touch] == nil
+  public func press(_ midi: Int, touch: Int) {
+    guard selected, active, !interrupted, Self.midiRange.contains(midi), touches[touch] == nil
     else { return }
     do {
       guard let output else { throw CocoaError(.fileNoSuchFile) }
@@ -44,7 +41,7 @@ public final class Keyboard: ToolController {
     }
   }
 
-  func release(touch: Int) {
+  public func release(touch: Int) {
     guard let held = touches.removeValue(forKey: touch) else { return }
     if !touches.values.contains(held) {
       output?.release(note: held, channel: 0)
@@ -52,7 +49,7 @@ public final class Keyboard: ToolController {
     pressedNotes = Set(touches.values)
   }
 
-  func scroll(to position: Double) {
+  public func scroll(to position: Double) {
     guard position.isFinite else { return }
     scrollPosition = min(1, max(0, position))
   }
@@ -68,11 +65,13 @@ public final class Keyboard: ToolController {
     case .interruptionEnded: interrupted = false
     case .audioRouteChanged: break
     }
+
     if !selected || !active || interrupted {
       clear()
       return
     }
     if case .audioRouteChanged = event { clear() }
+
     do {
       try output?.prepare()
       errorMessage = nil
