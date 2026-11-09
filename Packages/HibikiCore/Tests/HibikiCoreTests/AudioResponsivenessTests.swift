@@ -268,7 +268,7 @@ private final class SlowMicrophone: MicrophoneCapture, Sendable {
   private let state = Mutex((starts: 0, startedOnMain: false))
   var starts: Int { state.withLock { $0.starts } }
   var startedOnMain: Bool { state.withLock { $0.startedOnMain } }
-  func start(tap: @escaping @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void) throws {
+  func start(tap: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
     state.withLock {
       $0.starts += 1
       $0.startedOnMain = Thread.isMainThread
@@ -282,7 +282,7 @@ private final class GatedMicrophone: MicrophoneCapture, Sendable {
   let permission = MicrophonePermission.granted
   private struct State {
     var running = false
-    var taps: [@Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void] = []
+    var taps: [@Sendable (AVAudioPCMBuffer) -> Void] = []
   }
   private let state = Mutex(State())
   private let gate = DispatchSemaphore(value: 0)
@@ -291,7 +291,7 @@ private final class GatedMicrophone: MicrophoneCapture, Sendable {
   var starts: Int { state.withLock { $0.taps.count } }
   var running: Bool { state.withLock { $0.running } }
   func allowStart() { gate.signal() }
-  func start(tap: @escaping @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void) throws {
+  func start(tap: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
     let first = state.withLock {
       $0.taps.append(tap)
       return $0.taps.count == 1
@@ -315,7 +315,7 @@ private final class GatedMicrophone: MicrophoneCapture, Sendable {
           buffer.floatChannelData![0][sample] = Float(
             0.2 * sin(2 * Double.pi * 440 * Double(frame + sample) / 48_000))
         }
-        tap(buffer, AVAudioTime(sampleTime: Int64(frame), atRate: 48_000))
+        tap(buffer)
       }
     }.value
   }

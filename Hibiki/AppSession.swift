@@ -1,9 +1,7 @@
-import AVFoundation
+import Foundation
 import HibikiCore
-import SwiftUI
 
 @MainActor
-@Observable
 final class AppSession {
   let controller: AppController
   private let audioSession: AudioSession

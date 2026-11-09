@@ -60,7 +60,7 @@ struct PitchPCMTests {
         for index in 0..<512 {
           data[index] = Float(0.2 * sin(2 * Double.pi * 440 * Double(frame + index) / 48_000))
         }
-        callback(buffer, AVAudioTime(sampleTime: Int64(frame), atRate: 48_000))
+        callback(buffer)
       }
     }.value
     let deadline = ContinuousClock.now + .seconds(2)

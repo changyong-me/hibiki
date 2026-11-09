@@ -54,7 +54,7 @@ public final class PitchMonitor: ToolController {
     input?.onFailure = { [weak self] in self?.failed() }
   }
 
-  func receive(_ event: ToolEvent, at time: TimeInterval) {
+  func receive(_ event: ToolEvent) {
     switch event {
     case .selectionChanged(let value): selected = value
     case .activityChanged(let value):

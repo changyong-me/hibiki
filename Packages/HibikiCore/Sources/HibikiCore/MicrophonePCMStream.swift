@@ -7,13 +7,12 @@ final class MicrophonePCMStream: @unchecked Sendable {
   let samples = MicrophoneSampleBuffer(capacity: 16_384)
   private let queue = DispatchQueue(label: "me.changyong.Hibiki.microphone", qos: .userInitiated)
   private let buffer: AVAudioPCMBuffer
-  private let deliver: @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void
+  private let deliver: @Sendable (AVAudioPCMBuffer) -> Void
   private var timer: DispatchSourceTimer?
-  private var sampleTime: Int64 = 0
 
   init(
     sampleRate: Double,
-    deliver: @escaping @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void
+    deliver: @escaping @Sendable (AVAudioPCMBuffer) -> Void
   ) throws {
     guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
       let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 512)
@@ -38,10 +37,7 @@ final class MicrophonePCMStream: @unchecked Sendable {
 
   private func drain() {
     guard let output = buffer.floatChannelData?[0] else { return }
-    while samples.pop(into: output, count: 512) {
-      deliver(buffer, AVAudioTime(sampleTime: sampleTime, atRate: buffer.format.sampleRate))
-      sampleTime += 512
-    }
+    while samples.pop(into: output, count: 512) { deliver(buffer) }
   }
 }
 
