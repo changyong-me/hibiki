@@ -34,7 +34,8 @@ struct MetronomeView: View {
     // Tapping outside the tempo while it is being typed applies it.
     .contentShape(.rect)
     .simultaneousGesture(TapGesture().onEnded { bpmFieldFocused = false })
-    .ignoresSafeArea(.keyboard)
+    // The number pad covers half of a landscape screen, so only there does the layout make room.
+    .ignoresSafeArea(verticalSizeClass == .compact ? [] : .keyboard)
   }
 
   /// One dot per click; the current click is lit.
