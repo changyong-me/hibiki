@@ -135,11 +135,11 @@ struct AudioResponsivenessTests {
     app.select(tool)
     app.setActive(true)
     if tool == .keyboard {
-      app.pressKey(69, touch: 1)
+      app.keyboard.press(69, touch: 1)
       try await waitUntil { app.keyboard.errorMessage != nil }
       #expect(app.keyboard.pressedNotes.isEmpty)
     } else {
-      app.startMetronome()
+      app.metronome.start()
       try await waitUntil { app.metronome.errorMessage != nil }
       #expect(!app.metronome.isPlaying)
       #expect(app.metronome.position == nil)
@@ -162,7 +162,7 @@ struct AudioResponsivenessTests {
     await session.work.drain()
     let began = ContinuousClock.now
     app.select(.keyboard)
-    app.pressKey(69, touch: 1)
+    app.keyboard.press(69, touch: 1)
     let elapsed = began.duration(to: .now)
     #expect(elapsed < .milliseconds(100), "First key waited for session teardown: \(elapsed)")
     #expect(try piano.render(seconds: 0.1).contains { abs($0) > 0.001 })
@@ -212,7 +212,7 @@ struct AudioResponsivenessTests {
     #expect(hardware.activeTool == nil)
     #expect(hardware.deactivations == 1)
     hardware.failActivation = false
-    app.pressKey(69, touch: 1)
+    app.keyboard.press(69, touch: 1)
     #expect(app.keyboard.errorMessage == nil)
     #expect(try piano.render(seconds: 0.1).contains { abs($0) > 0.001 })
     app.interruptionBegan()

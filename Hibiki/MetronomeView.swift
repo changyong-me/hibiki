@@ -2,7 +2,7 @@ import HibikiCore
 import SwiftUI
 
 struct MetronomeView: View {
-  let controller: AppController
+  let metronome: Metronome
   @Environment(\.verticalSizeClass) private var verticalSizeClass
   @State private var isEditingBPM = false
   @State private var bpmEntry = ""
@@ -39,8 +39,8 @@ struct MetronomeView: View {
 
   /// One dot per click; the current click is lit.
   private var beats: some View {
-    let meter = controller.metronome.meter
-    let position = controller.metronome.position
+    let meter = metronome.meter
+    let position = metronome.position
     return HStack(spacing: 14) {
       ForEach(0..<meter.positions, id: \.self) { index in
         Circle()
@@ -60,7 +60,7 @@ struct MetronomeView: View {
   }
 
   private var tempo: some View {
-    let bpm = controller.metronome.bpm
+    let bpm = metronome.bpm
     return HeroReading { size in
       if isEditingBPM {
         // The current tempo shows as the placeholder, so typing starts a new value.
@@ -113,7 +113,7 @@ struct MetronomeView: View {
       meterPicker
       toggle
       // Below the button, so the note never sits on its accent fill.
-      if let error = controller.metronome.errorMessage {
+      if let error = metronome.errorMessage {
         ErrorNote(message: error, identifier: "metronome.error")
       }
     }
@@ -121,22 +121,19 @@ struct MetronomeView: View {
 
   private var slider: some View {
     Slider(
-      value: Binding(
-        get: { Double(controller.metronome.bpm) },
-        set: { _ = controller.setMetronomeBPM(String(Int($0.rounded()))) }),
-      in: 40...200
+      value: Binding(get: { Double(metronome.bpm) }, set: { metronome.setBPM(Int($0.rounded())) }),
+      in: Double(Metronome.bpmRange.lowerBound)...Double(Metronome.bpmRange.upperBound)
     ) {
       Text("BPM")
     }
-    .accessibilityValue("\(controller.metronome.bpm) BPM")
+    .accessibilityValue("\(metronome.bpm) BPM")
     .accessibilityIdentifier("metronome.tempo")
   }
 
   private var meterPicker: some View {
     Picker(
       "박자표",
-      selection: Binding(
-        get: { controller.metronome.meter }, set: { controller.setMetronomeMeter($0) })
+      selection: Binding(get: { metronome.meter }, set: { metronome.setMeter($0) })
     ) {
       ForEach(Meter.allCases, id: \.self) { meter in
         // The number of clicks in a bar, matching the dots above.
@@ -145,17 +142,17 @@ struct MetronomeView: View {
     }
     .pickerStyle(.segmented)
     .controlSize(.large)
-    .sensoryFeedback(.selection, trigger: controller.metronome.meter)
+    .sensoryFeedback(.selection, trigger: metronome.meter)
     .accessibilityIdentifier("metronome.meter")
   }
 
   private var toggle: some View {
-    let isPlaying = controller.metronome.isPlaying
+    let isPlaying = metronome.isPlaying
     return Button {
       if isPlaying {
-        controller.stopMetronome()
+        metronome.stop()
       } else {
-        controller.startMetronome()
+        metronome.start()
       }
     } label: {
       Label(isPlaying ? "정지" : "시작", systemImage: isPlaying ? "stop.fill" : "play.fill")
@@ -174,7 +171,7 @@ struct MetronomeView: View {
 
   private func tempoButton(_ symbol: String, delta: Int, identifier: String) -> some View {
     Button {
-      controller.adjustMetronomeBPM(by: delta)
+      metronome.setBPM(metronome.bpm + delta)
     } label: {
       Image(systemName: symbol)
         .font(.title3.weight(.medium))
@@ -186,7 +183,11 @@ struct MetronomeView: View {
     .buttonStyle(.plain)
     .glassEffect(.regular.interactive(), in: .circle)
     .buttonRepeatBehavior(.enabled)
-    .disabled(delta < 0 ? controller.metronome.bpm <= 40 : controller.metronome.bpm >= 200)
+    .disabled(
+      delta < 0
+        ? metronome.bpm <= Metronome.bpmRange.lowerBound
+        : metronome.bpm >= Metronome.bpmRange.upperBound
+    )
     .accessibilityLabel(delta < 0 ? "BPM 낮추기" : "BPM 높이기")
     .accessibilityIdentifier(identifier)
   }
@@ -199,8 +200,7 @@ struct MetronomeView: View {
   private func commitBPMEntry() {
     guard isEditingBPM else { return }
     isEditingBPM = false
-    // An empty entry keeps the tempo; values outside the range settle on its nearest end.
-    guard let value = Int(bpmEntry) else { return }
-    _ = controller.setMetronomeBPM(String(min(200, max(40, value))))
+    // An empty entry keeps the tempo.
+    if let value = Int(bpmEntry) { metronome.setBPM(value) }
   }
 }

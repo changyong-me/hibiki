@@ -44,11 +44,11 @@ struct AudioSessionTests {
       #expect(app.pitch.errorMessage != nil)
       #expect(!app.pitch.isRunning)
     case .keyboard:
-      app.pressKey(69, touch: 1)
+      app.keyboard.press(69, touch: 1)
       #expect(app.keyboard.errorMessage != nil)
       #expect(app.keyboard.pressedNotes.isEmpty)
     case .metronome:
-      app.startMetronome()
+      app.metronome.start()
       #expect(app.metronome.errorMessage != nil)
       #expect(!app.metronome.isPlaying)
     }
@@ -62,11 +62,11 @@ struct AudioSessionTests {
       #expect(app.pitch.isRunning)
       #expect(app.pitch.errorMessage == nil)
     case .keyboard:
-      app.pressKey(69, touch: 1)
+      app.keyboard.press(69, touch: 1)
       #expect(app.keyboard.errorMessage == nil)
       #expect(try piano.render(seconds: 0.1).contains { abs($0) > 0.001 })
     case .metronome:
-      app.startMetronome()
+      app.metronome.start()
       #expect(app.metronome.errorMessage == nil)
       #expect(try metronome.render(seconds: 0.1).contains { abs($0) > 0.001 })
     }
@@ -88,14 +88,14 @@ struct AudioSessionTests {
     app.select(.keyboard)
     await session.work.drain()
     #expect(hardware.activeTool == .keyboard)
-    app.pressKey(69, touch: 1)
+    app.keyboard.press(69, touch: 1)
     #expect(hardware.activeTool == .keyboard)
     #expect(try piano.render(seconds: 0.1).contains { abs($0) > 0.001 })
     app.select(.metronome)
     await session.work.drain()
     #expect(hardware.activeTool == .metronome)
     #expect(!app.metronome.isPlaying)
-    app.startMetronome()
+    app.metronome.start()
     #expect(hardware.activeTool == .metronome)
     #expect(try metronome.render(seconds: 0.1).contains { abs($0) > 0.001 })
     app.select(.pitchMonitor)

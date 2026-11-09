@@ -56,6 +56,7 @@ public final class PitchAudioInput: PitchInput {
       }
       return
     }
+
     let request = AudioRequest()
     self.request = request
     let work = audioSession.work
@@ -117,11 +118,13 @@ public final class PitchAudioInput: PitchInput {
       buffer.format.commonFormat == .pcmFormatFloat32, !buffer.format.isInterleaved,
       let data = buffer.floatChannelData
     else { return }
+
     if format != buffer.format { configure(format: buffer.format) }
     vDSP_rmsqv(data[0], 1, &currentAmplitude, vDSP_Length(buffer.frameLength))
     recentSamples.append(
       contentsOf: UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength)))
     if recentSamples.count > 8192 { recentSamples.removeFirst(recentSamples.count - 8192) }
+
     // PitchTap initializes each tracker from this global, so set it on the same serial actor.
     Settings.audioFormat = buffer.format
     candidates.removeAll(keepingCapacity: true)
@@ -129,6 +132,7 @@ public final class PitchAudioInput: PitchInput {
       tap.doHandleTapBlock(buffer: buffer, at: AVAudioTime(sampleTime: 0, atRate: sampleRate))
     }
     analyzedFrames += Int(buffer.frameLength)
+
     let audible = candidates.filter { $0.amplitude >= 0.0001 }
     let best = audible.max { left, right in
       let ratio =
@@ -178,6 +182,7 @@ public final class PitchAudioInput: PitchInput {
     guard recentSamples.count > upper + 1024 else { return (0, 0) }
     let count = min(2048, recentSamples.count - upper - 1)
     let start = recentSamples.count - count
+
     func correlation(_ lag: Int) -> Double {
       recentSamples.withUnsafeBufferPointer { samples in
         guard let base = samples.baseAddress else { return 0 }
@@ -193,6 +198,7 @@ public final class PitchAudioInput: PitchInput {
         return Double(cross / sqrt(energy * delayedEnergy))
       }
     }
+
     var best = lower
     var peak = -1.0
     for lag in lower...upper {
@@ -202,6 +208,7 @@ public final class PitchAudioInput: PitchInput {
         peak = score
       }
     }
+
     let left = correlation(best - 1)
     let right = correlation(best + 1)
     let curvature = left - 2 * peak + right

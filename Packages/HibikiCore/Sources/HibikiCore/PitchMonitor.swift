@@ -26,13 +26,6 @@ public protocol PitchInput: AnyObject {
   func stop()
 }
 
-extension PitchInput {
-  public var onFailure: (@MainActor () -> Void)? {
-    get { nil }
-    set { _ = newValue }
-  }
-}
-
 @MainActor
 @Observable
 public final class PitchMonitor: ToolController {
@@ -55,13 +48,13 @@ public final class PitchMonitor: ToolController {
   @ObservationIgnored private var lastMeasurement: Double?
   @ObservationIgnored private var permissionTask: Task<Void, Never>?
 
-  public init(input: (any PitchInput)?, now: @escaping () -> TimeInterval) {
+  init(input: (any PitchInput)?, now: @escaping () -> TimeInterval) {
     self.input = input
     self.now = now
     input?.onFailure = { [weak self] in self?.failed() }
   }
 
-  public func receive(_ event: ToolEvent, at time: TimeInterval) {
+  func receive(_ event: ToolEvent, at time: TimeInterval) {
     switch event {
     case .selectionChanged(let value): selected = value
     case .activityChanged(let value):
@@ -75,21 +68,17 @@ public final class PitchMonitor: ToolController {
     reconcile()
   }
 
-  public func refresh() {
-    if let invalidSince, now() - invalidSince >= 1.0 {
-      noteName = "—"
-      isFaded = true
-    }
-    // A missing callback is also a loss of input.
-    if invalidSince == nil, let lastValid, now() - lastValid >= 1.0 {
-      noteName = "—"
-      isFaded = true
-    }
+  /// Fades after a second of invalid samples, or of no callbacks at all.
+  func refresh() {
+    guard let since = invalidSince ?? lastValid, now() - since >= 1.0 else { return }
+    noteName = "—"
+    isFaded = true
   }
 
   private func reconcile() {
     guard let input else { return }
     permission = input.permission
+
     guard selected, active, !interrupted else {
       stop()
       return
@@ -106,6 +95,7 @@ public final class PitchMonitor: ToolController {
       }
       return
     }
+
     guard !isRunning else { return }
     do {
       isRunning = true
@@ -142,6 +132,7 @@ public final class PitchMonitor: ToolController {
       refresh()
       return
     }
+
     let measured = 69 + 12 * log2(sample.frequency / 440)
     // Compare measurements, not the lagging display position, to keep glides even.
     if !isFaded, invalidSince == nil, let lastMeasurement,
@@ -152,6 +143,7 @@ public final class PitchMonitor: ToolController {
       position = measured
     }
     lastMeasurement = measured
+
     frequency = 440 * pow(2, (position - 69) / 12)
     cents = (position - position.rounded()) * 100
     noteName = Self.noteName(for: Int(position.rounded()))
@@ -160,7 +152,7 @@ public final class PitchMonitor: ToolController {
     lastValid = time
   }
 
-  public static func noteName(for midi: Int) -> String {
+  nonisolated public static func noteName(for midi: Int) -> String {
     let names = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"]
     return names[(midi % 12 + 12) % 12] + String(midi / 12 - 1)
   }
