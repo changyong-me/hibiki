@@ -8,7 +8,7 @@ public enum Tool: String, CaseIterable, Sendable {
 }
 
 /// Events cross the app boundary. Each tool owns its audio start/stop policy.
-public enum ToolEvent: Sendable {
+enum ToolEvent: Sendable {
   case selectionChanged(isSelected: Bool)
   case activityChanged(isActive: Bool)
   case interruptionBegan
@@ -17,7 +17,7 @@ public enum ToolEvent: Sendable {
 }
 
 @MainActor
-public protocol ToolController: AnyObject {
+protocol ToolController: AnyObject {
   func receive(_ event: ToolEvent, at time: TimeInterval)
 }
 

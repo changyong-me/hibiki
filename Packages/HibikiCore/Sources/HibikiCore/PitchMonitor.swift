@@ -48,13 +48,13 @@ public final class PitchMonitor: ToolController {
   @ObservationIgnored private var lastMeasurement: Double?
   @ObservationIgnored private var permissionTask: Task<Void, Never>?
 
-  public init(input: (any PitchInput)?, now: @escaping () -> TimeInterval) {
+  init(input: (any PitchInput)?, now: @escaping () -> TimeInterval) {
     self.input = input
     self.now = now
     input?.onFailure = { [weak self] in self?.failed() }
   }
 
-  public func receive(_ event: ToolEvent, at time: TimeInterval) {
+  func receive(_ event: ToolEvent, at time: TimeInterval) {
     switch event {
     case .selectionChanged(let value): selected = value
     case .activityChanged(let value):
@@ -69,7 +69,7 @@ public final class PitchMonitor: ToolController {
   }
 
   /// Fades after a second of invalid samples, or of no callbacks at all.
-  public func refresh() {
+  func refresh() {
     guard let since = invalidSince ?? lastValid, now() - since >= 1.0 else { return }
     noteName = "—"
     isFaded = true

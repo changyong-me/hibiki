@@ -12,6 +12,7 @@ struct KeyboardView: View {
 
   var body: some View {
     let compact = verticalSizeClass == .compact
+    let whiteKeyCount = keyboard.keys.filter { !$0.isBlack }.count
     VStack(spacing: 32) {
       if !compact {
         ReferenceToneDisplay(
@@ -24,7 +25,7 @@ struct KeyboardView: View {
         }
         KeyboardOverview(
           keyboard: keyboard,
-          visibleFraction: width / (CGFloat(Self.whiteKeyCount) * whiteWidth)
+          visibleFraction: width / (CGFloat(whiteKeyCount) * whiteWidth)
         ) { keyboard.scroll(to: $0) }
         // Keeps its upright proportions, and stops growing in landscape so it stays secondary.
         .aspectRatio(362 / 30, contentMode: .fit)
@@ -47,10 +48,6 @@ struct KeyboardView: View {
       if !notes.isEmpty { lastNotes = notes.sorted() }
     }
   }
-
-  private static let whiteKeyCount = Keyboard.midiRange.filter {
-    ![1, 3, 6, 8, 10].contains($0 % 12)
-  }.count
 }
 
 private struct PianoSurface: UIViewRepresentable {

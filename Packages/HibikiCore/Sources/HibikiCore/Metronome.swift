@@ -92,7 +92,7 @@ public final class Metronome: ToolController {
     position = output?.position
   }
 
-  public func receive(_ event: ToolEvent, at time: TimeInterval) {
+  func receive(_ event: ToolEvent, at time: TimeInterval) {
     switch event {
     case .selectionChanged(let value): selected = value
     case .activityChanged(let value):

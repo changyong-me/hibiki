@@ -11,7 +11,7 @@ public struct PianoKey: Identifiable, Sendable {
 @MainActor
 @Observable
 public final class Keyboard: ToolController {
-  public static let midiRange = 36...95
+  static let midiRange = 36...95
   public let keys = midiRange.map { PianoKey(midi: $0) }
   public private(set) var scrollPosition = 0.5
   public private(set) var pressedNotes: Set<Int> = []
@@ -22,7 +22,7 @@ public final class Keyboard: ToolController {
   @ObservationIgnored private var active = false
   @ObservationIgnored private var interrupted = false
 
-  public init(output: PianoAudioOutput? = nil) {
+  init(output: PianoAudioOutput?) {
     self.output = output
     output?.onFailure = { [weak self] in self?.failed() }
   }
@@ -54,7 +54,7 @@ public final class Keyboard: ToolController {
     scrollPosition = min(1, max(0, position))
   }
 
-  public func receive(_ event: ToolEvent, at time: TimeInterval) {
+  func receive(_ event: ToolEvent, at time: TimeInterval) {
     switch event {
     case .selectionChanged(let value): selected = value
     case .activityChanged(let value):
