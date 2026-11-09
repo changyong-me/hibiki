@@ -44,7 +44,7 @@ struct AppControllerTests {
     app.metronome.start()
     app.interruptionBegan()
     #expect(!app.keepsScreenAwake)
-    app.interruptionEnded(shouldResume: true)
+    app.interruptionEnded()
     #expect(!app.keepsScreenAwake)
     app.metronome.start()
     #expect(app.keepsScreenAwake)
@@ -66,7 +66,7 @@ struct AppControllerTests {
     app.setActive(true)
     app.interruptionBegan()
     #expect(!app.keepsScreenAwake)
-    app.interruptionEnded(shouldResume: true)
+    app.interruptionEnded()
     #expect(app.keepsScreenAwake)
   }
   @Test func returningToForegroundRecoversFromAnInterruptionThatNeverEnded() throws {

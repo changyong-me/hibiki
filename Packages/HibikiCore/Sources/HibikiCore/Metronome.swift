@@ -1,12 +1,8 @@
 import Foundation
 import Observation
 
-public enum Meter: String, CaseIterable, Sendable {
-  case twoFour = "2/4"
-  case threeFour = "3/4"
-  case fourFour = "4/4"
-  case fiveFour = "5/4"
-  case sixEight = "6/8"
+public enum Meter: CaseIterable, Sendable {
+  case twoFour, threeFour, fourFour, fiveFour, sixEight
 
   public var positions: Int {
     switch self {
@@ -92,7 +88,7 @@ public final class Metronome: ToolController {
     position = output?.position
   }
 
-  func receive(_ event: ToolEvent, at time: TimeInterval) {
+  func receive(_ event: ToolEvent) {
     switch event {
     case .selectionChanged(let value): selected = value
     case .activityChanged(let value):

@@ -1,9 +1,8 @@
 import Foundation
 import Observation
 
-public struct PianoKey: Identifiable, Sendable {
+public struct PianoKey: Sendable {
   public let midi: Int
-  public var id: Int { midi }
   public var isBlack: Bool { [1, 3, 6, 8, 10].contains(midi % 12) }
   public var label: String { PitchMonitor.noteName(for: midi) }
 }
@@ -54,7 +53,7 @@ public final class Keyboard: ToolController {
     scrollPosition = min(1, max(0, position))
   }
 
-  func receive(_ event: ToolEvent, at time: TimeInterval) {
+  func receive(_ event: ToolEvent) {
     switch event {
     case .selectionChanged(let value): selected = value
     case .activityChanged(let value):

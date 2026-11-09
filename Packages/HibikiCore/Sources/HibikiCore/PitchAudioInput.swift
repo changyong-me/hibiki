@@ -24,7 +24,8 @@ public final class PitchAudioInput: PitchInput {
 
   public init(source: Source = .microphone, audioSession: AudioSession? = nil) {
     microphone = source == .microphone ? SystemMicrophoneCapture() : nil
-    self.audioSession = audioSession ?? (source == .pcm ? .offline : .shared)
+    // Without a session nothing configures or activates the system audio session.
+    self.audioSession = audioSession ?? .offline
   }
 
   init(audioSession: AudioSession, microphone: any MicrophoneCapture) {
@@ -79,9 +80,9 @@ public final class PitchAudioInput: PitchInput {
   }
 
   // AVFoundation invokes this on its audio queue, outside MainActor.
-  func makeMicrophoneTap() -> @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void {
+  func makeMicrophoneTap() -> @Sendable (AVAudioPCMBuffer) -> Void {
     let token = generation
-    return { @Sendable [weak self] buffer, _ in
+    return { @Sendable [weak self] buffer in
       guard let copy = PCMDelivery(copying: buffer) else { return }
       Task { @MainActor [weak self] in
         guard let self, self.generation == token else { return }

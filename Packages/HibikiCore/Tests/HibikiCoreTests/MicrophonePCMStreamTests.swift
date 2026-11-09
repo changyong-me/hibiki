@@ -22,7 +22,7 @@ struct MicrophonePCMStreamTests {
 
   @Test func hardwareBlocksFormOrderedAnalysisBuffers() async throws {
     let received = Mutex<[[Float]]>([])
-    let stream = try MicrophonePCMStream(sampleRate: 48_000) { buffer, _ in
+    let stream = try MicrophonePCMStream(sampleRate: 48_000) { buffer in
       let samples = Array(
         UnsafeBufferPointer(start: buffer.floatChannelData![0], count: Int(buffer.frameLength)))
       received.withLock { $0.append(samples) }

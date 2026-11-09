@@ -108,7 +108,7 @@ struct KeyboardTests {
       #expect(try output.render(seconds: 0.1).allSatisfy { abs($0) < 0.00001 })
       app.select(.keyboard)
       app.setActive(true)
-      app.interruptionEnded(shouldResume: true)
+      app.interruptionEnded()
       app.keyboard.release(touch: 1)
       app.keyboard.release(touch: 2)
       #expect(try output.render(seconds: 0.1).allSatisfy { abs($0) < 0.00001 })

@@ -10,7 +10,8 @@ final class AudioOutputCommands {
 
   init(offline: Bool, audioSession: AudioSession?) {
     self.offline = offline
-    work = (audioSession ?? (offline ? .offline : .shared)).work
+    // Without a session nothing configures or activates the system audio session.
+    work = (audioSession ?? .offline).work
   }
 
   func run(_ operation: @escaping @Sendable () throws -> Void) throws {

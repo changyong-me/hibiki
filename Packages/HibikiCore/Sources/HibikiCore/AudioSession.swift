@@ -4,7 +4,6 @@ import Foundation
 /// Owns session configuration and the transaction around a tool's audio startup.
 @MainActor
 public final class AudioSession {
-  public static let shared = AudioSession()
   static var offline: AudioSession { AudioSession(hardware: OfflineAudioSessionHardware()) }
   let work: AudioWorkQueue
   #if os(iOS)
@@ -58,7 +57,7 @@ public final class AudioSession {
           let ended = raw == AVAudioSession.InterruptionType.ended.rawValue
           Task { @MainActor in
             if ended {
-              controller?.interruptionEnded(shouldResume: true)
+              controller?.interruptionEnded()
             } else {
               controller?.interruptionBegan()
             }

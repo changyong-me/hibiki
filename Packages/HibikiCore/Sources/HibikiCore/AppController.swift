@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-public enum Tool: String, CaseIterable, Sendable {
+public enum Tool: CaseIterable, Sendable {
   case pitchMonitor
   case keyboard
   case metronome
@@ -12,13 +12,13 @@ enum ToolEvent: Sendable {
   case selectionChanged(isSelected: Bool)
   case activityChanged(isActive: Bool)
   case interruptionBegan
-  case interruptionEnded(shouldResume: Bool)
+  case interruptionEnded
   case audioRouteChanged
 }
 
 @MainActor
 protocol ToolController: AnyObject {
-  func receive(_ event: ToolEvent, at time: TimeInterval)
+  func receive(_ event: ToolEvent)
 }
 
 @MainActor
@@ -34,7 +34,6 @@ public final class AppController {
   public var keepsScreenAwake: Bool { metronome.isPlaying || pitch.isRunning }
 
   @ObservationIgnored private let tools: [Tool: any ToolController]
-  @ObservationIgnored private let now: () -> TimeInterval
   @ObservationIgnored private let audioSession: AudioSession?
 
   /// Inject audio and a monotonic clock at the composition root.
@@ -49,13 +48,11 @@ public final class AppController {
     keyboard = Keyboard(output: keyboardOutput)
     metronome = Metronome(output: metronomeOutput)
     tools = [.pitchMonitor: pitch, .keyboard: keyboard, .metronome: metronome]
-    self.now = now
     self.audioSession = audioSession
 
-    let time = now()
     for (tool, controller) in tools {
-      controller.receive(.activityChanged(isActive: false), at: time)
-      controller.receive(.selectionChanged(isSelected: tool == selectedTool), at: time)
+      controller.receive(.activityChanged(isActive: false))
+      controller.receive(.selectionChanged(isSelected: tool == selectedTool))
     }
   }
 
@@ -63,16 +60,15 @@ public final class AppController {
     guard tool != selectedTool else { return }
     let prepareOutputFirst = isActive && audioSession != nil && tool != .pitchMonitor
     let change = {
-      let time = self.now()
       let previous = self.selectedTool
       self.selectedTool = tool
 
       if prepareOutputFirst {
-        self.tools[tool]?.receive(.selectionChanged(isSelected: true), at: time)
-        self.tools[previous]?.receive(.selectionChanged(isSelected: false), at: time)
+        self.tools[tool]?.receive(.selectionChanged(isSelected: true))
+        self.tools[previous]?.receive(.selectionChanged(isSelected: false))
       } else {
-        self.tools[previous]?.receive(.selectionChanged(isSelected: false), at: time)
-        self.tools[tool]?.receive(.selectionChanged(isSelected: true), at: time)
+        self.tools[previous]?.receive(.selectionChanged(isSelected: false))
+        self.tools[tool]?.receive(.selectionChanged(isSelected: true))
       }
     }
 
@@ -89,8 +85,8 @@ public final class AppController {
     broadcast(.interruptionBegan)
   }
 
-  public func interruptionEnded(shouldResume: Bool) {
-    broadcast(.interruptionEnded(shouldResume: shouldResume))
+  public func interruptionEnded() {
+    broadcast(.interruptionEnded)
   }
 
   public func audioRouteChanged() {
@@ -103,9 +99,8 @@ public final class AppController {
   }
 
   private func broadcast(_ event: ToolEvent) {
-    let time = now()
     for controller in tools.values {
-      controller.receive(event, at: time)
+      controller.receive(event)
     }
   }
 }

@@ -105,7 +105,7 @@ struct MetronomeTests {
       #expect(try output.render(seconds: 2).allSatisfy { abs($0) < 0.00001 })
       app.select(.metronome)
       app.setActive(true)
-      app.interruptionEnded(shouldResume: true)
+      app.interruptionEnded()
       #expect(!app.metronome.isPlaying)
       #expect(app.metronome.bpm == 40)
       #expect(app.metronome.meter == .sixEight)

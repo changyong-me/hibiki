@@ -75,11 +75,11 @@ struct PitchMonitorTests {
     #expect(!input.isRunning)
     app.audioRouteChanged()
     #expect(!input.isRunning)
-    app.interruptionEnded(shouldResume: false)
+    app.interruptionEnded()
     #expect(input.isRunning)
     app.setActive(false)
     #expect(!input.isRunning)
-    app.interruptionEnded(shouldResume: true)
+    app.interruptionEnded()
     #expect(!input.isRunning)
     app.setActive(true)
     #expect(input.isRunning)
@@ -117,7 +117,7 @@ struct PitchMonitorTests {
     app.interruptionBegan()
     app.select(.pitchMonitor)
     #expect(!input.isRunning)
-    app.interruptionEnded(shouldResume: true)
+    app.interruptionEnded()
     #expect(input.isRunning)
   }
 

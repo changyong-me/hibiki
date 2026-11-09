@@ -3,7 +3,7 @@ import Foundation
 
 protocol MicrophoneCapture: AnyObject, Sendable {
   var permission: MicrophonePermission { get }
-  func start(tap: @escaping @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void) throws
+  func start(tap: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws
   func stop()
 }
 
@@ -24,7 +24,7 @@ final class SystemMicrophoneCapture: MicrophoneCapture, @unchecked Sendable {
     #endif
   }
 
-  func start(tap: @escaping @Sendable (AVAudioPCMBuffer, AVAudioTime) -> Void) throws {
+  func start(tap: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
     let engine = AVAudioEngine()
     self.engine = engine
     let input = engine.inputNode
