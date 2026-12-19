@@ -28,7 +28,7 @@ public protocol PitchInput: AnyObject {
 
 @MainActor
 @Observable
-public final class PitchMonitor: ToolController {
+public final class PitchMonitor {
   public private(set) var noteName = "—"
   public private(set) var frequency: Double = 0
   public private(set) var cents: Double = 0
@@ -40,9 +40,7 @@ public final class PitchMonitor: ToolController {
 
   @ObservationIgnored private let input: (any PitchInput)?
   @ObservationIgnored private let now: () -> TimeInterval
-  @ObservationIgnored private var selected = false
-  @ObservationIgnored private var active = false
-  @ObservationIgnored private var interrupted = false
+  @ObservationIgnored private var isAvailable = false
   @ObservationIgnored private var invalidSince: TimeInterval?
   @ObservationIgnored private var lastValid: TimeInterval?
   @ObservationIgnored private var lastMeasurement: Double?
@@ -54,17 +52,9 @@ public final class PitchMonitor: ToolController {
     input?.onFailure = { [weak self] in self?.failed() }
   }
 
-  func receive(_ event: ToolEvent) {
-    switch event {
-    case .selectionChanged(let value): selected = value
-    case .activityChanged(let value):
-      active = value
-      // Returning to the foreground retries even if the system never ends the interruption.
-      if value { interrupted = false }
-    case .interruptionBegan: interrupted = true
-    case .interruptionEnded: interrupted = false
-    case .audioRouteChanged: stop()
-    }
+  func setAvailable(_ available: Bool, routeChanged: Bool) {
+    isAvailable = available
+    if routeChanged { stop() }
     reconcile()
   }
 
@@ -79,7 +69,7 @@ public final class PitchMonitor: ToolController {
     guard let input else { return }
     permission = input.permission
 
-    guard selected, active, !interrupted else {
+    guard isAvailable else {
       stop()
       return
     }
