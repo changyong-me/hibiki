@@ -25,7 +25,7 @@ struct KeyboardTests {
   enum SystemStop: CaseIterable { case whileRunning, thenAppStops, whileAppPaused }
 
   @Test(arguments: SystemStop.allCases)
-  func systemEngineStopReloadsPianoTimbre(_ stop: SystemStop) throws {
+  func systemStopRestoresPianoBeforeConfigurationNotification(_ stop: SystemStop) throws {
     let output = try PianoAudioOutput(offline: true)
     let app = AppController(keyboardOutput: output)
     app.setActive(true)
