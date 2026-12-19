@@ -1,0 +1,5 @@
+interface:
+  display_name: "Verify Hibiki"
+  short_description: "Exercise Hibiki on iOS Simulator and capture UI evidence"
+policy:
+  allow_implicit_invocation: false
