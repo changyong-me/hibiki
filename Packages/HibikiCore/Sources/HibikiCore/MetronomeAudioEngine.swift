@@ -91,8 +91,8 @@ final class MetronomeAudioEngine: @unchecked Sendable {
   }
 
   private func replaceQueue(at current: Int64) {
-    // Preserve the engine timeline while replacing future buffers. Rendering can continue
-    // during this main-actor operation; the node start time keeps the new queue aligned.
+    // Rendering can continue while we rebuild the queue. Resume at the current frame's
+    // node time so the next beat stays on schedule.
     let resumeTime = player.nodeTime(
       forPlayerTime: AVAudioTime(sampleTime: current - origin, atRate: rate))
     player.stop()
