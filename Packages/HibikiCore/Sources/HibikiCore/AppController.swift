@@ -7,20 +7,6 @@ public enum Tool: CaseIterable, Sendable {
   case metronome
 }
 
-/// Events cross the app boundary. Each tool owns its audio start/stop policy.
-enum ToolEvent: Sendable {
-  case selectionChanged(isSelected: Bool)
-  case activityChanged(isActive: Bool)
-  case interruptionBegan
-  case interruptionEnded
-  case audioRouteChanged
-}
-
-@MainActor
-protocol ToolController: AnyObject {
-  func receive(_ event: ToolEvent)
-}
-
 @MainActor
 @Observable
 public final class AppController {
@@ -33,7 +19,7 @@ public final class AppController {
   /// Practice keeps the screen on; each tool already stops when hidden, inactive, or interrupted.
   public var keepsScreenAwake: Bool { metronome.isPlaying || pitch.isRunning }
 
-  @ObservationIgnored private let tools: [Tool: any ToolController]
+  @ObservationIgnored private var isInterrupted = false
   @ObservationIgnored private let audioSession: AudioSession?
 
   /// Inject audio and a monotonic clock at the composition root.
@@ -47,13 +33,8 @@ public final class AppController {
     pitch = PitchMonitor(input: pitchInput, now: now)
     keyboard = Keyboard(output: keyboardOutput)
     metronome = Metronome(output: metronomeOutput)
-    tools = [.pitchMonitor: pitch, .keyboard: keyboard, .metronome: metronome]
     self.audioSession = audioSession
-
-    for (tool, controller) in tools {
-      controller.receive(.activityChanged(isActive: false))
-      controller.receive(.selectionChanged(isSelected: tool == selectedTool))
-    }
+    updateAllTools()
   }
 
   public func select(_ tool: Tool) {
@@ -64,11 +45,11 @@ public final class AppController {
       self.selectedTool = tool
 
       if prepareOutputFirst {
-        self.tools[tool]?.receive(.selectionChanged(isSelected: true))
-        self.tools[previous]?.receive(.selectionChanged(isSelected: false))
+        self.update(tool)
+        self.update(previous)
       } else {
-        self.tools[previous]?.receive(.selectionChanged(isSelected: false))
-        self.tools[tool]?.receive(.selectionChanged(isSelected: true))
+        self.update(previous)
+        self.update(tool)
       }
     }
 
@@ -78,19 +59,23 @@ public final class AppController {
   public func setActive(_ active: Bool) {
     guard active != isActive else { return }
     isActive = active
-    broadcast(.activityChanged(isActive: active))
+    // iOS may omit the interruption-ended notification when the app is suspended.
+    if active { isInterrupted = false }
+    updateAllTools()
   }
 
   public func interruptionBegan() {
-    broadcast(.interruptionBegan)
+    isInterrupted = true
+    updateAllTools()
   }
 
   public func interruptionEnded() {
-    broadcast(.interruptionEnded)
+    isInterrupted = false
+    updateAllTools()
   }
 
   public func audioRouteChanged() {
-    broadcast(.audioRouteChanged)
+    updateAllTools(routeChanged: true)
   }
 
   public func advanceTime() {
@@ -98,9 +83,16 @@ public final class AppController {
     metronome.refresh()
   }
 
-  private func broadcast(_ event: ToolEvent) {
-    for controller in tools.values {
-      controller.receive(event)
+  private func updateAllTools(routeChanged: Bool = false) {
+    for tool in Tool.allCases { update(tool, routeChanged: routeChanged) }
+  }
+
+  private func update(_ tool: Tool, routeChanged: Bool = false) {
+    let available = tool == selectedTool && isActive && !isInterrupted
+    switch tool {
+    case .pitchMonitor: pitch.setAvailable(available, routeChanged: routeChanged)
+    case .keyboard: keyboard.setAvailable(available, routeChanged: routeChanged)
+    case .metronome: metronome.setAvailable(available, routeChanged: routeChanged)
     }
   }
 }

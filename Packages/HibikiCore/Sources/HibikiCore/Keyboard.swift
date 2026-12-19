@@ -9,7 +9,7 @@ public struct PianoKey: Sendable {
 
 @MainActor
 @Observable
-public final class Keyboard: ToolController {
+public final class Keyboard {
   static let midiRange = 36...95
   public let keys = midiRange.map { PianoKey(midi: $0) }
   public private(set) var scrollPosition = 0.5
@@ -17,9 +17,7 @@ public final class Keyboard: ToolController {
   public private(set) var errorMessage: String?
   @ObservationIgnored private let output: PianoAudioOutput?
   @ObservationIgnored private var touches: [Int: Int] = [:]
-  @ObservationIgnored private var selected = false
-  @ObservationIgnored private var active = false
-  @ObservationIgnored private var interrupted = false
+  @ObservationIgnored private var isAvailable = false
 
   init(output: PianoAudioOutput?) {
     self.output = output
@@ -27,7 +25,7 @@ public final class Keyboard: ToolController {
   }
 
   public func press(_ midi: Int, touch: Int) {
-    guard selected, active, !interrupted, Self.midiRange.contains(midi), touches[touch] == nil
+    guard isAvailable, Self.midiRange.contains(midi), touches[touch] == nil
     else { return }
     do {
       guard let output else { throw CocoaError(.fileNoSuchFile) }
@@ -53,23 +51,10 @@ public final class Keyboard: ToolController {
     scrollPosition = min(1, max(0, position))
   }
 
-  func receive(_ event: ToolEvent) {
-    switch event {
-    case .selectionChanged(let value): selected = value
-    case .activityChanged(let value):
-      active = value
-      // Returning to the foreground retries even if the system never ends the interruption.
-      if value { interrupted = false }
-    case .interruptionBegan: interrupted = true
-    case .interruptionEnded: interrupted = false
-    case .audioRouteChanged: break
-    }
-
-    if !selected || !active || interrupted {
-      clear()
-      return
-    }
-    if case .audioRouteChanged = event { clear() }
+  func setAvailable(_ available: Bool, routeChanged: Bool) {
+    isAvailable = available
+    if !available || routeChanged { clear() }
+    guard available else { return }
 
     do {
       try output?.prepare()

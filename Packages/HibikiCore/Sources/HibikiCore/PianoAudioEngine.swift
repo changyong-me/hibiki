@@ -8,9 +8,6 @@ final class PianoAudioEngine: @unchecked Sendable {
   private let offline: Bool
   private let work: AudioWorkQueue
   private let bank: URL
-  /// Only the app's own pause keeps the SoundFont; any other stop leaves a sine wave.
-  private var pausedByApp = true
-  private var configurationObserver: (any NSObjectProtocol)?
 
   init(offline: Bool, work: AudioWorkQueue) throws {
     self.offline = offline
@@ -23,37 +20,19 @@ final class PianoAudioEngine: @unchecked Sendable {
         forResource: "YDP-GrandPiano-20160804", withExtension: "sf2")
     else { throw CocoaError(.fileNoSuchFile) }
     self.bank = bank
-    try loadPiano()
     if offline {
       try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
     }
     engine.prepare()
-    // A configuration change stops the engine even while the app has it paused.
-    configurationObserver = NotificationCenter.default.addObserver(
-      forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
-    ) { [weak self] _ in
-      guard let self else { return }
-      work.submit { self.pausedByApp = false }
-    }
-  }
-
-  deinit {
-    if let configurationObserver {
-      NotificationCenter.default.removeObserver(configurationObserver)
-    }
-  }
-
-  private func loadPiano() throws {
-    try sampler.loadSoundBankInstrument(at: bank, program: 0, bankMSB: 0x79, bankLSB: 0)
-    // The bundled YDP A4 measures about 443.84 Hz; lower it toward 440 Hz.
-    sampler.globalTuning = -15
   }
 
   private func startEngine() throws {
     guard !engine.isRunning else { return }
-    if !pausedByApp { try loadPiano() }
+    // A system stop can discard the bank during pause, before its notification arrives.
+    try sampler.loadSoundBankInstrument(at: bank, program: 0, bankMSB: 0x79, bankLSB: 0)
+    // The bundled YDP A4 measures about 443.84 Hz; lower it toward 440 Hz.
+    sampler.globalTuning = -15
     try engine.start()
-    pausedByApp = false
   }
 
   func prepare() throws {
@@ -87,20 +66,11 @@ final class PianoAudioEngine: @unchecked Sendable {
     for channel in UInt8(0)..<16 {
       sampler.sendController(120, withValue: 0, onChannel: channel)
     }
-    // Preserve the loaded SoundFont across tool switches and interruptions.
-    // An engine the system already stopped stays marked for a reload.
-    if engine.isRunning {
-      engine.pause()
-      pausedByApp = true
-    }
+    if engine.isRunning { engine.pause() }
     AudioUnitReset(sampler.audioUnit, kAudioUnitScope_Global, 0)
   }
 
-  /// Stops the engine the way a configuration change does, outside the app's own pause.
-  func stopAsSystem() {
-    engine.stop()
-    NotificationCenter.default.post(name: .AVAudioEngineConfigurationChange, object: engine)
-  }
+  func stopAsSystem() { engine.stop() }
 
   /// Captures the real sampler output for controlled offline verification.
   func render(seconds: Double) throws -> [Float] {

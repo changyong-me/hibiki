@@ -17,16 +17,14 @@ public enum Meter: CaseIterable, Sendable {
 
 @MainActor
 @Observable
-public final class Metronome: ToolController {
+public final class Metronome {
   public private(set) var bpm = 120
   public private(set) var meter: Meter = .fourFour
   public private(set) var isPlaying = false
   public private(set) var position: Int?
   public private(set) var errorMessage: String?
   @ObservationIgnored private let output: MetronomeAudioOutput?
-  @ObservationIgnored private var selected = false
-  @ObservationIgnored private var active = false
-  @ObservationIgnored private var interrupted = false
+  @ObservationIgnored private var isAvailable = false
 
   public static let bpmRange = 40...200
 
@@ -53,7 +51,7 @@ public final class Metronome: ToolController {
   public func start() { start(restart: false) }
 
   private func start(restart: Bool) {
-    guard selected, active, !interrupted, !isPlaying || restart else { return }
+    guard isAvailable, !isPlaying || restart else { return }
     do {
       guard let output else { throw CocoaError(.fileNoSuchFile) }
       try output.start(bpm: bpm, meter: meter)
@@ -68,7 +66,7 @@ public final class Metronome: ToolController {
   public func stop() { stop(releaseSession: false) }
 
   private func stop(releaseSession: Bool) {
-    if selected, active, !interrupted, !releaseSession {
+    if isAvailable, !releaseSession {
       output?.silence()
     } else {
       output?.stop()
@@ -88,22 +86,10 @@ public final class Metronome: ToolController {
     position = output?.position
   }
 
-  func receive(_ event: ToolEvent) {
-    switch event {
-    case .selectionChanged(let value): selected = value
-    case .activityChanged(let value):
-      active = value
-      // Returning to the foreground retries even if the system never ends the interruption.
-      if value { interrupted = false }
-    case .interruptionBegan: interrupted = true
-    case .interruptionEnded: interrupted = false
-    case .audioRouteChanged: stop(releaseSession: true)
-    }
-
-    guard selected, active, !interrupted else {
-      stop()
-      return
-    }
+  func setAvailable(_ available: Bool, routeChanged: Bool) {
+    isAvailable = available
+    if !available || routeChanged { stop(releaseSession: true) }
+    guard available else { return }
 
     do {
       try output?.prepare()
